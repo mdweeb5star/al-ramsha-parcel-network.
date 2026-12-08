@@ -1,0 +1,66 @@
+services:
+  - type: web
+    name: alramsha-mdweeb5star-test-api
+    runtime: docker
+    plan: free
+    region: frankfurt
+    dockerfilePath: ./Dockerfile
+    dockerCommand: >-
+      sh -c 'alembic upgrade head &&
+      python scripts/seed_tripoli_network.py &&
+      exec uvicorn app.main:app --host 0.0.0.0 --port "$PORT"
+      --workers 1 --proxy-headers --forwarded-allow-ips="*"'
+    healthCheckPath: /api/v1/health/ready
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: DATABASE_URL
+        fromDatabase:
+          name: alramsha-mdweeb5star-test-db
+          property: connectionString
+      - key: JWT_SECRET_KEY
+        generateValue: true
+      - key: JWT_ALGORITHM
+        value: HS256
+      - key: ACCESS_TOKEN_MINUTES
+        value: "20"
+      - key: DOCS_ENABLED
+        value: "false"
+      - key: CORS_ALLOWED_ORIGINS
+        value: https://alramsha-mdweeb5star-test-web.onrender.com
+      - key: MEDIA_STORAGE_DIR
+        value: /tmp/alramsha/private-media
+      - key: MEDIA_MAX_BYTES
+        value: "10485760"
+      - key: SUPPORT_OWNER_EMAIL
+        value: mdweeb5star@gmail.com
+      - key: SUPPORT_ESCALATION_EMAIL
+        value: mdweeb5star@gmail.com
+      - key: SUPPORT_COVERAGE_TIMEZONE
+        value: Africa/Tripoli
+      - key: SUPPORT_COVERAGE_START
+        value: "09:00"
+      - key: SUPPORT_COVERAGE_END
+        value: "19:00"
+
+  - type: web
+    name: alramsha-mdweeb5star-test-web
+    runtime: static
+    rootDir: client/unified
+    buildCommand: npm ci && npm run build
+    staticPublishPath: ./dist
+    envVars:
+      - key: VITE_API_BASE_URL
+        value: https://alramsha-mdweeb5star-test-api.onrender.com/api/v1
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
+
+databases:
+  - name: alramsha-mdweeb5star-test-db
+    databaseName: alramsha_test
+    user: alramsha
+    postgresMajorVersion: "16"
+    plan: free
+    region: frankfurt

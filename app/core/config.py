@@ -26,6 +26,16 @@ class Settings(BaseSettings):
     support_coverage_start: str = "09:00"
     support_coverage_end: str = "19:00"
 
+    @field_validator("database_url", mode="before")
+    @classmethod
+    def use_psycopg_driver_for_postgres_urls(cls, value):
+        """Normalize common provider Postgres URLs to the installed psycopg driver."""
+        if isinstance(value, str):
+            for prefix in ("postgres://", "postgresql://"):
+                if value.startswith(prefix):
+                    return "postgresql+psycopg://" + value[len(prefix) :]
+        return value
+
     @field_validator("jwt_secret_key")
     @classmethod
     def secret_must_be_long_enough_in_production(cls, value: SecretStr, info):

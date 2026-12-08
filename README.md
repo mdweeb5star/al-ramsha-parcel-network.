@@ -2,6 +2,8 @@
 
 Production hosting target: [Hetzner Cloud in Nuremberg, Germany](deploy/hetzner/README.md). The server, DNS, and backup bucket have not yet been provisioned.
 
+For temporary Render testing, the repository includes a free-tier [Render Blueprint](render.yaml) with a static client, API service, and PostgreSQL database in Frankfurt. Follow the [Render test deployment guide](deploy/render-testing.md). Free service media can be ephemeral and the Render free database expires after 30 days. This is for disposable test data only; it does not replace the production deployment plan.
+
 Al-Ramsha shared FastAPI backend and operational API slices. The owner selected one role-based client application with Android and browser/PWA targets. The unified client shell and role screens are in `client/unified/`; `android/driver/` remains the legacy driver reference during migration. See the [unified application decision](outputs/UNIFIED-APPLICATION-ARCHITECTURE.md), [complete specification](outputs/AL-RAMSHA-COMPLETE-SPECIFICATION.md), [technical architecture](outputs/TECHNICAL-ARCHITECTURE.md), and [requirements crosswalk](outputs/REQUIREMENTS-CROSSWALK.md).
 
 The project-local Node/npm toolchain is stored under ignored `.tools/`. From project PowerShell, run npm commands through `scripts\npm.cmd`, for example `.\scripts\npm.cmd --version`; this does not depend on PowerShell script policy or the machine-wide PATH.
