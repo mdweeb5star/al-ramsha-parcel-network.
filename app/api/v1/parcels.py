@@ -1,0 +1,199 @@
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from app.api.dependencies import get_current_user
+from app.core.permissions import require_permission
+from app.db.session import get_db
+from app.models.identity import User
+from app.models.network import merchant_users
+from app.models.parcel import Customer, Parcel, ParcelEvent
+from app.schemas.operations import RecipientPickupQRRead
+from app.schemas.parcels import (
+    CustomerCreate,
+    CustomerRead,
+    ParcelCreate,
+    ParcelEventRead,
+    ParcelLabelRead,
+    ParcelRead,
+    ParcelTransition,
+    PublicTrackingEventRead,
+    PublicTrackingRead,
+)
+from app.services.operations import issue_recipient_pickup_qr
+from app.services.parcels import create_parcel, ensure_station_scope, transition_parcel
+
+router = APIRouter(tags=["customers", "parcels"])
+
+
+@router.get("/public/tracking/{tracking_number}", response_model=PublicTrackingRead)
+def public_tracking(
+    tracking_number: str,
+    db: Session = Depends(get_db),
+):
+    """Expose only parcel status history; never return customer details or free-text notes."""
+    parcel = db.scalar(select(Parcel).where(Parcel.tracking_number == tracking_number))
+    if parcel is None:
+        raise HTTPException(status_code=404, detail="tracking_number_not_found")
+    events = db.scalars(
+        select(ParcelEvent)
+        .where(ParcelEvent.parcel_id == parcel.id)
+        .order_by(ParcelEvent.recorded_at, ParcelEvent.id)
+    )
+    return PublicTrackingRead(
+        tracking_number=parcel.tracking_number,
+        current_status=parcel.status,
+        events=[
+            PublicTrackingEventRead(status=event.to_status, recorded_at=event.recorded_at)
+            for event in events
+        ],
+    )
+
+
+@router.post("/customers", response_model=CustomerRead, status_code=status.HTTP_201_CREATED)
+def create_customer(
+    payload: CustomerCreate,
+    db: Session = Depends(get_db),
+    _user: User = Depends(require_permission("customer.create")),
+):
+    customer = Customer(**payload.model_dump())
+    db.add(customer)
+    db.commit()
+    db.refresh(customer)
+    return customer
+
+
+@router.get("/customers", response_model=list[CustomerRead])
+def list_customers(
+    offset: int = Query(default=0, ge=0),
+    limit: int = Query(default=50, ge=1, le=100),
+    db: Session = Depends(get_db),
+    _user: User = Depends(require_permission("customer.read")),
+):
+    return list(
+        db.scalars(select(Customer).order_by(Customer.created_at).offset(offset).limit(limit))
+    )
+
+
+@router.post("/parcels", response_model=ParcelRead, status_code=status.HTTP_201_CREATED)
+def register_parcel(
+    payload: ParcelCreate,
+    db: Session = Depends(get_db),
+    user: User = Depends(require_permission("parcel.create")),
+):
+    try:
+        return create_parcel(db, user, payload)
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(status_code=409, detail="tracking_number_conflict") from None
+
+
+@router.get("/parcels/{parcel_id}", response_model=ParcelRead)
+def read_parcel(
+    parcel_id: UUID,
+    db: Session = Depends(get_db),
+    user: User = Depends(require_permission("parcel.read")),
+):
+    parcel = db.get(Parcel, parcel_id)
+    if parcel is None:
+        raise HTTPException(status_code=404, detail="parcel_not_found")
+    keys = {p.key for role in user.roles for p in role.permissions}
+    if parcel.merchant_id is not None and "merchant.manage" not in keys:
+        member = db.execute(
+            select(merchant_users.c.user_id).where(
+                merchant_users.c.merchant_id == parcel.merchant_id,
+                merchant_users.c.user_id == user.id,
+            )
+        ).first()
+        if member is None:
+            raise HTTPException(status_code=404, detail="parcel_not_found")
+    ensure_station_scope(user, (parcel.origin_station_id, parcel.destination_station_id))
+    return parcel
+
+
+@router.get("/parcels/{parcel_id}/events", response_model=list[ParcelEventRead])
+def read_parcel_events(
+    parcel_id: UUID,
+    offset: int = Query(default=0, ge=0),
+    limit: int = Query(default=100, ge=1, le=500),
+    db: Session = Depends(get_db),
+    user: User = Depends(require_permission("parcel.read")),
+):
+    parcel = db.get(Parcel, parcel_id)
+    if parcel is None:
+        raise HTTPException(status_code=404, detail="parcel_not_found")
+    keys = {p.key for role in user.roles for p in role.permissions}
+    if parcel.merchant_id is not None and "merchant.manage" not in keys:
+        member = db.execute(
+            select(merchant_users.c.user_id).where(
+                merchant_users.c.merchant_id == parcel.merchant_id,
+                merchant_users.c.user_id == user.id,
+            )
+        ).first()
+        if member is None:
+            raise HTTPException(status_code=404, detail="parcel_not_found")
+    ensure_station_scope(user, (parcel.origin_station_id, parcel.destination_station_id))
+    return list(
+        db.scalars(
+            select(ParcelEvent)
+            .where(ParcelEvent.parcel_id == parcel.id)
+            .order_by(ParcelEvent.recorded_at, ParcelEvent.id)
+            .offset(offset)
+            .limit(limit)
+        )
+    )
+
+
+@router.get("/parcels/{parcel_id}/label", response_model=ParcelLabelRead)
+def read_parcel_label(
+    parcel_id: UUID,
+    db: Session = Depends(get_db),
+    user: User = Depends(require_permission("parcel.read")),
+):
+    parcel = db.get(Parcel, parcel_id)
+    if parcel is None:
+        raise HTTPException(status_code=404, detail="parcel_not_found")
+    keys = {p.key for role in user.roles for p in role.permissions}
+    if parcel.merchant_id is not None and "merchant.manage" not in keys:
+        member = db.execute(
+            select(merchant_users.c.user_id).where(
+                merchant_users.c.merchant_id == parcel.merchant_id,
+                merchant_users.c.user_id == user.id,
+            )
+        ).first()
+        if member is None:
+            raise HTTPException(status_code=404, detail="parcel_not_found")
+    ensure_station_scope(user, (parcel.origin_station_id, parcel.destination_station_id))
+    if parcel.label is None:
+        raise HTTPException(status_code=404, detail="parcel_label_not_found")
+    return ParcelLabelRead(
+        tracking_number=parcel.tracking_number,
+        barcode_value=parcel.label.barcode_value,
+        qr_payload=parcel.label.qr_payload,
+        created_at=parcel.label.created_at,
+    )
+
+
+@router.post("/parcels/{parcel_id}/pickup-qr", response_model=RecipientPickupQRRead)
+def create_recipient_pickup_qr(
+    parcel_id: UUID,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    return issue_recipient_pickup_qr(db, user, parcel_id)
+
+
+@router.post("/parcels/{parcel_id}/transitions", response_model=ParcelRead)
+def post_transition(
+    parcel_id: UUID,
+    payload: ParcelTransition,
+    db: Session = Depends(get_db),
+    user: User = Depends(require_permission("parcel.transition")),
+):
+    parcel = db.get(Parcel, parcel_id)
+    if parcel is None:
+        raise HTTPException(status_code=404, detail="parcel_not_found")
+    return transition_parcel(db, user, parcel, payload)

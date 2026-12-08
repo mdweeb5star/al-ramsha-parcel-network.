@@ -1,0 +1,12 @@
+{
+  "name": "Al-Ramsha Parcel Network",
+  "short_name": "Al-Ramsha",
+  "description": "One Al-Ramsha application with role-based workspaces.",
+  "theme_color": "#123b35",
+  "background_color": "#f4f6f3",
+  "display": "standalone",
+  "start_url": "/",
+  "icons": [
+    { "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}

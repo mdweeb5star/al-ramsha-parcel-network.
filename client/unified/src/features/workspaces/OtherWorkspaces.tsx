@@ -1,0 +1,374 @@
+import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { ApiError, apiRequest, publicApiRequest, type Identity } from "../../api";
+import { listWarehouseActions, removeWarehouseAction, saveWarehouseAction, synchronizeWarehouseActions, type OutboxAction, type WarehouseScanPath, type WarehouseScanPayload } from "../../offline/outbox";
+
+type Language = "en" | "ar";
+type Resource = Record<string, unknown>;
+
+const copy = {
+  en: {
+    operations: "Operations workspace", warehouse: "Warehouse workspace", merchant: "Merchant workspace",
+    customer: "Customer workspace", finance: "Finance workspace", support: "Support workspace",
+    loading: "Loading live data…", refresh: "Refresh", denied: "This account cannot access this data. Ask an administrator to review its role permissions.",
+    error: "Could not load this service. Confirm the API is running, then refresh.", stations: "Mobile stations", cities: "Service cities", merchants: "Merchants", drivers: "Drivers", vehicles: "Vehicles",
+    receive: "Receive at station", sort: "Sort parcel", tracking: "Tracking number", version: "Current parcel version", lane: "Sort lane (optional)", submit: "Submit scan", busy: "Saving…", result: "Last result", done: "Scan saved", manifest: "Open dispatch manifest", destination: "Destination station ID", open: "Open manifest", source: "Your assigned station", noStation: "This user has no assigned station. Manifest creation needs a source station.",
+    offlineSync: "Offline scan sync", online: "Online", offline: "Offline", pendingScans: "Pending scans", failedScans: "Needs review", syncNow: "Sync scans", syncing: "Syncing…", lastSync: "Last successful sync", neverSynced: "Not synced yet", queuedNotice: "Scan saved on this device. It will upload when the connection returns.", scanNeedsReview: "This scan needs review. Check the parcel’s current status before recording another scan.", removeScan: "Discard", offlineStorageUnavailable: "This device could not save the scan offline. Nothing was queued.",
+    shipment: "Register a shipment", sender: "Sender customer ID", recipient: "Recipient customer ID", origin: "Origin station ID", destinationStation: "Destination station ID", merchantId: "Merchant ID", create: "Register parcel", created: "Parcel registered", parcelId: "Parcel ID", trackingId: "Tracking number",
+    lookup: "Parcel lookup", parcelUuid: "Parcel ID", search: "Find parcel", status: "Status",
+    customerApi: "Customer account self-service is not yet available. Public tracking returns status history only and does not expose personal details.",
+    trackParcel: "Track a parcel", trackingNumber: "Tracking number", currentStatus: "Current status", history: "Status history", trackingNotFound: "No parcel was found for that tracking number.",
+    workspaceApi: "This account does not have permission for parcel lookup.",
+    supportOwner: "Accountable manager", supportHours: "Coverage hours", escalation: "Escalation", urgentEscalation: "For security, data, service outage, or financial incidents, contact the platform administrator immediately. Unresolved standard issues escalate after one coverage hour.", supportUnavailable: "Support contact is not configured on this server.",
+    financeSetup: "Finance workspace", configurations: "Versioned configuration", accountSetup: "Chart of accounts", plans: "Subscription plans", addAccount: "Create account", addConfig: "Save configuration draft", addPlan: "Save plan draft", approve: "Activate (second approver)", currency: "Currency (3 letter code)", accountCode: "Account code", accountName: "Account name", accountType: "Account type", merchantUuid: "Merchant ID (for merchant-specific liability/receivable)", configKey: "Configuration key", configJson: "JSON value", configHint: "Account mappings use a currency code such as LYD and the matching account ID. For delivery and subscriptions configure: home_delivery_cash_accounts, home_delivery_revenue_accounts, subscription_cash_accounts, subscription_revenue_accounts. COD mapping keys are separate.", feeMinor: "Monthly fee (ledger units; 1 LYD = 1,000)", allowance: "Monthly parcel allowance", effectiveFrom: "Effective from", month: "month", parcels: "parcels/month", negotiated: "Negotiated plan (not activated)", draft: "Draft", active: "Active", loadFinanceError: "Could not load finance setup. Check the account permissions and API.", saved: "Saved", noItems: "No records yet.", noLedger: "Enter only owner-approved monthly prices and financial rules. Recipient home delivery is 10 LYD at the door; merchant-paid home delivery is added to the monthly invoice. Expense and driver payments use a manually entered amount and require a second approver.", vouchers: "Expenses and driver payments", voucherKind: "Voucher type", operatingExpense: "Operating expense", driverPayment: "Driver payment", amountMinor: "Amount (ledger units; 1 LYD = 1,000)", description: "Description", debitAccount: "Expense account", creditAccount: "Cash/asset account", driverUuid: "Driver user ID (driver payments only)", paymentReference: "Payment reference", createVoucher: "Create voucher draft", approveVoucher: "Approve", payVoucher: "Record payment", trialBalance: "Trial balance", netDebit: "Net debit", noLedgerRows: "No posted journal lines yet.", reversals: "Journal reversals", reversalSource: "Source posted journal", reversalReason: "Reason for reversal", requestReversal: "Request exact full reversal", reversalReference: "Refund or correction reference", reversalOnlyFull: "Creates an exact full reversal of the selected posted journal. A different user must approve it; partial refunds are not supported.",
+    tableEmpty: "No records returned.", id: "ID", code: "Code", name: "Name", state: "Status", actions: "Actions",
+  },
+  ar: {
+    operations: "مساحة العمليات", warehouse: "مساحة المستودع", merchant: "مساحة التاجر", customer: "مساحة العميل", finance: "المساحة المالية", support: "مساحة الدعم",
+    loading: "جارٍ تحميل البيانات…", refresh: "تحديث", denied: "لا يملك هذا الحساب صلاحية الوصول إلى هذه البيانات. اطلب من المسؤول مراجعة صلاحيات الدور.", error: "تعذر تحميل الخدمة. تحقق من تشغيل API ثم حدّث الصفحة.", stations: "المحطات المتنقلة", cities: "مدن الخدمة", merchants: "التجار", drivers: "السائقون", vehicles: "المركبات",
+    receive: "استلام في المحطة", sort: "فرز الطرد", tracking: "رقم التتبع", version: "إصدار الطرد الحالي", lane: "مسار الفرز (اختياري)", submit: "إرسال المسح", busy: "جارٍ الحفظ…", result: "آخر نتيجة", done: "تم حفظ المسح", manifest: "إنشاء بيان إرسال", destination: "معرّف محطة الوجهة", open: "إنشاء البيان", source: "محطتك المسندة", noStation: "لا توجد محطة مسندة لهذا المستخدم. يتطلب إنشاء البيان محطة مصدر.",
+    offlineSync: "مزامنة المسوحات دون اتصال", online: "متصل", offline: "غير متصل", pendingScans: "مسوحات معلقة", failedScans: "تحتاج إلى مراجعة", syncNow: "مزامنة المسوحات", syncing: "جارٍ التزامن…", lastSync: "آخر مزامنة ناجحة", neverSynced: "لم تتم المزامنة بعد", queuedNotice: "حُفظ المسح على هذا الجهاز. سيرتفع عند عودة الاتصال.", scanNeedsReview: "يحتاج هذا المسح إلى مراجعة. تحقق من حالة الطرد الحالية قبل تسجيل مسح آخر.", removeScan: "حذف", offlineStorageUnavailable: "تعذر حفظ المسح دون اتصال على هذا الجهاز. لم تتم إضافته إلى قائمة الانتظار.",
+    shipment: "تسجيل شحنة", sender: "معرّف العميل المرسل", recipient: "معرّف العميل المستلم", origin: "معرّف محطة الإرسال", destinationStation: "معرّف محطة الوجهة", merchantId: "معرّف التاجر", create: "تسجيل الطرد", created: "تم تسجيل الطرد", parcelId: "معرّف الطرد", trackingId: "رقم التتبع",
+    lookup: "البحث عن طرد", parcelUuid: "معرّف الطرد", search: "بحث", status: "الحالة",
+    supportOwner: "مدير الدعم المسؤول", supportHours: "ساعات التغطية", escalation: "التصعيد", urgentEscalation: "في الحوادث الأمنية أو تسرب البيانات أو توقف الخدمة أو الفروقات المالية، تواصل فوراً مع مسؤول المنصة. تُصعّد الحالات العادية غير المحلولة بعد ساعة تغطية واحدة.", supportUnavailable: "لم يتم إعداد جهة اتصال الدعم على هذا الخادم.",
+    customerApi: "واجهات الخدمة الذاتية للعملاء غير متاحة بعد. يمكن استخدام التتبع العام الذي لا يعرض البيانات الشخصية.", trackParcel: "تتبع طرد", trackingNumber: "رقم التتبع", currentStatus: "الحالة الحالية", history: "سجل الحالات", trackingNotFound: "لم يُعثر على طرد بهذا الرقم.", workspaceApi: "لا يملك هذا الحساب صلاحية البحث عن الطرود.", tableEmpty: "لا توجد سجلات.", id: "المعرّف", code: "الرمز", name: "الاسم", state: "الحالة", actions: "الإجراءات",
+    financeSetup: "المساحة المالية", configurations: "الإعدادات ذات الإصدارات", accountSetup: "دليل الحسابات", plans: "خطط الاشتراك", addAccount: "إنشاء حساب", addConfig: "حفظ مسودة إعداد", addPlan: "حفظ مسودة خطة", approve: "تفعيل (بموافقة مستخدم ثانٍ)", currency: "العملة (3 أحرف)", accountCode: "رمز الحساب", accountName: "اسم الحساب", accountType: "نوع الحساب", merchantUuid: "معرّف التاجر (لحساب التزام/ذمم خاص بالتاجر)", configKey: "مفتاح الإعداد", configJson: "قيمة JSON", configHint: "استخدم رمز العملة مثل LYD ومعرّف الحساب المطابق. للتوصيل والاشتراكات أعد مفاتيح: home_delivery_cash_accounts وhome_delivery_revenue_accounts وsubscription_cash_accounts وsubscription_revenue_accounts. مفاتيح COD منفصلة.", feeMinor: "الرسوم الشهرية (وحدات الدفتر؛ 1 د.ل = 1000 وحدة)", allowance: "حد الطرود الشهري", effectiveFrom: "تاريخ السريان", month: "شهرياً", parcels: "طرداً/شهر", negotiated: "خطة بتسعير متفاوض عليه (غير مفعلة)", draft: "مسودة", active: "نشط", loadFinanceError: "تعذر تحميل إعداد المالية. تحقق من الصلاحيات وواجهة API.", saved: "تم الحفظ", noItems: "لا توجد سجلات بعد.", noLedger: "أدخل فقط الرسوم الشهرية والقواعد التي اعتمدها المالك. رسوم التوصيل المنزلي على المستلم هي 10 د.ل عند الباب؛ ورسوم التاجر تُضاف إلى الفاتورة الشهرية. تتطلب المصروفات ومدفوعات السائقين مبلغاً يدوياً وموافقة مستخدم ثانٍ.", vouchers: "المصروفات ومدفوعات السائقين", voucherKind: "نوع السند", operatingExpense: "مصروف تشغيلي", driverPayment: "دفعة سائق", amountMinor: "المبلغ (وحدات الدفتر؛ 1 د.ل = 1000 وحدة)", description: "الوصف", debitAccount: "حساب المصروف", creditAccount: "الحساب النقدي/الأصول", driverUuid: "معرّف مستخدم السائق (للدفعات فقط)", paymentReference: "مرجع الدفع", createVoucher: "إنشاء مسودة سند", approveVoucher: "موافقة", payVoucher: "تسجيل الدفع", trialBalance: "ميزان المراجعة", netDebit: "صافي المدين", noLedgerRows: "لا توجد قيود مرحلة بعد.", reversals: "عكس القيود المالية", reversalSource: "القيد الأصلي المُرحّل", reversalReason: "سبب العكس", requestReversal: "طلب عكس كامل للقيد", reversalReference: "مرجع الاسترداد أو التصحيح", reversalOnlyFull: "ينشئ عكساً كاملاً مطابقاً للقيد المختار. يجب أن يعتمده مستخدم آخر؛ الاسترداد الجزئي غير مدعوم.",
+  },
+} satisfies Record<Language, Record<string, string>>;
+
+export function OtherWorkspace({ workspace, token, identity, language }: { workspace: string; token: string; identity: Identity; language: Language }) {
+  if (workspace === "operations") return <Operations token={token} language={language} />;
+  if (workspace === "warehouse") return <Warehouse token={token} identity={identity} language={language} />;
+  if (workspace === "merchant") return <Merchant token={token} language={language} />;
+  if (workspace === "support") return <Support token={token} language={language} />;
+  if (workspace === "customer") return <Customer language={language} />;
+  return <FinanceWorkspace token={token} language={language} />;
+}
+
+function Page({ title, children }: { title: string; children: ReactNode }) {
+  return <div className="workspace-page"><div className="page-heading"><p className="eyebrow">Al-Ramsha</p><h1>{title}</h1></div>{children}</div>;
+}
+
+function Customer({ language }: { language: Language }) {
+  const t = copy[language];
+  const [tracking, setTracking] = useState<{ tracking_number: string; current_status: string; events: { status: string; recorded_at: string }[] } | null>(null);
+  const [error, setError] = useState("");
+  async function lookup(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const value = String(new FormData(event.currentTarget).get("tracking_number") ?? "").trim();
+    setTracking(null); setError("");
+    try { setTracking(await publicApiRequest<{ tracking_number: string; current_status: string; events: { status: string; recorded_at: string }[] }>(`/public/tracking/${encodeURIComponent(value)}`)); }
+    catch (cause) { setError(cause instanceof Error && cause.message === "tracking_number_not_found" ? t.trackingNotFound : t.error); }
+  }
+  return <Page title={t.customer}><section className="info-card workflow-card"><h2>{t.trackParcel}</h2><form className="action-form" onSubmit={(e) => void lookup(e)}><Field label={t.trackingNumber} name="tracking_number" required /><button className="primary-button">{t.search}</button></form>{error && <p className="form-error" role="alert">{error}</p>}</section>
+    {tracking && <section className="schedule-section"><div className="section-heading"><h2>{t.history}</h2><span className="status-pill">{t.currentStatus}: {tracking.current_status.replaceAll("_", " ")}</span></div><div className="schedule-list">{tracking.events.map((event, index) => <article className="schedule-row" key={`${event.recorded_at}-${index}`}><strong>{event.status.replaceAll("_", " ")}</strong><span>{new Date(event.recorded_at).toLocaleString(language === "ar" ? "ar" : "en")}</span></article>)}</div></section>}
+    <p className="helper-copy">{t.customerApi}</p>
+  </Page>;
+}
+
+const operationResources = [
+  ["stations", "/mobile-stations"], ["cities", "/service-cities"], ["merchants", "/merchants"], ["drivers", "/drivers"], ["vehicles", "/vehicles"],
+] as const;
+
+function Operations({ token, language }: { token: string; language: Language }) {
+  const t = copy[language];
+  const [data, setData] = useState<Record<string, Resource[]>>({});
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [loading, setLoading] = useState(true);
+  async function load() {
+    setLoading(true);
+    const results = await Promise.all(operationResources.map(async ([key, path]) => {
+      try { return [key, await apiRequest<Resource[]>(path, token), ""] as const; }
+      catch (error) { return [key, [], error instanceof Error ? error.message : "error"] as const; }
+    }));
+    setData(Object.fromEntries(results.map(([key, rows]) => [key, rows])) as Record<string, Resource[]>);
+    setErrors(Object.fromEntries(results.filter(([, , error]) => error).map(([key, , error]) => [key, error])));
+    setLoading(false);
+  }
+  useEffect(() => { void load(); }, [token]);
+  return <Page title={t.operations}>
+    <div className="section-heading"><span>{loading ? t.loading : ""}</span><button className="secondary-button" onClick={() => void load()}>{t.refresh}</button></div>
+    <div className="ops-grid">{operationResources.map(([key]) => <section className="info-card ops-card" key={key}>
+      <div className="section-heading"><h2>{t[key]}</h2><span className="status-pill">{data[key]?.length ?? 0}</span></div>
+      {errors[key] ? <p className="form-error">{errors[key] === "permission_denied" ? t.denied : t.error}</p> : data[key]?.length ? <div className="resource-list">{data[key].map((row, index) => <article className="resource-row" key={String(row.id ?? row.code ?? index)}><strong>{String(row.name ?? row.trading_name ?? row.plate_number ?? row.user_id ?? row.code ?? row.id)}</strong><span>{String(row.code ?? row.legal_name ?? row.status ?? (row.is_active === undefined ? "" : row.is_active ? "Active" : "Inactive"))}</span></article>)}</div> : <p>{loading ? t.loading : t.tableEmpty}</p>}
+    </section>)}</div>
+  </Page>;
+}
+
+function Warehouse({ token, identity, language }: { token: string; identity: Identity; language: Language }) {
+  const t = copy[language];
+  const [result, setResult] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [online, setOnline] = useState(() => navigator.onLine);
+  const [syncing, setSyncing] = useState(false);
+  const [queue, setQueue] = useState<OutboxAction[]>([]);
+  const [storageError, setStorageError] = useState(false);
+  const [lastSuccessfulSync, setLastSuccessfulSync] = useState<string | null>(() => {
+    try { return localStorage.getItem(`alramsha:last-warehouse-sync:${identity.id}`); }
+    catch { return null; }
+  });
+  const syncingRef = useRef(false);
+
+  const refreshQueue = useCallback(async () => {
+    try {
+      setQueue(await listWarehouseActions(identity.id));
+      setStorageError(false);
+    } catch {
+      setStorageError(true);
+    }
+  }, [identity.id]);
+
+  const syncQueue = useCallback(async () => {
+    if (!navigator.onLine || syncingRef.current) return;
+    syncingRef.current = true;
+    setSyncing(true);
+    try {
+      const result = await synchronizeWarehouseActions(identity.id, async (action) => {
+        await apiRequest<Resource>(action.path, token, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(action.payload),
+          });
+      });
+      if (result.completed > 0) {
+        const completedAt = new Date().toISOString();
+        setLastSuccessfulSync(completedAt);
+        try { localStorage.setItem(`alramsha:last-warehouse-sync:${identity.id}`, completedAt); }
+        catch { /* The outbox remains durable in IndexedDB when localStorage is unavailable. */ }
+      }
+      await refreshQueue();
+    } catch {
+      setStorageError(true);
+    } finally {
+      syncingRef.current = false;
+      setSyncing(false);
+    }
+  }, [identity.id, refreshQueue, token]);
+
+  useEffect(() => {
+    const becameOnline = () => { setOnline(true); void syncQueue(); };
+    const becameOffline = () => setOnline(false);
+    window.addEventListener("online", becameOnline);
+    window.addEventListener("offline", becameOffline);
+    void refreshQueue();
+    if (navigator.onLine) void syncQueue();
+    return () => {
+      window.removeEventListener("online", becameOnline);
+      window.removeEventListener("offline", becameOffline);
+    };
+  }, [refreshQueue, syncQueue]);
+
+  useEffect(() => {
+    try { setLastSuccessfulSync(localStorage.getItem(`alramsha:last-warehouse-sync:${identity.id}`)); }
+    catch { setLastSuccessfulSync(null); }
+  }, [identity.id]);
+
+  async function queueScan(path: WarehouseScanPath, payload: WarehouseScanPayload) {
+    await saveWarehouseAction({
+      id: payload.client_event_id,
+      user_id: identity.id,
+      station_id: identity.station_id,
+      path,
+      payload,
+      created_at: new Date().toISOString(),
+      attempts: 0,
+      state: "pending",
+      last_error: null,
+    });
+    await refreshQueue();
+  }
+
+  async function scan(event: FormEvent<HTMLFormElement>, path: WarehouseScanPath) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    setBusy(true); setResult("");
+    try {
+      const payload: WarehouseScanPayload = { tracking_number: String(form.get("tracking_number")), expected_version: Number(form.get("expected_version")), client_event_id: crypto.randomUUID() };
+      if (form.has("lane")) payload.lane = String(form.get("lane") || "") || null;
+      if (!navigator.onLine) {
+        await queueScan(path, payload);
+        setResult(t.queuedNotice);
+      } else {
+        try {
+          const data = await apiRequest<Resource>(path, token, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+          setResult(`${t.done}: ${String(data.tracking_number ?? data.status ?? data.id ?? "OK")}`);
+        } catch (cause) {
+          const retryable = cause instanceof TypeError || cause instanceof ApiError && (cause.status === 401 || cause.status === 429 || cause.status >= 500);
+          if (!retryable) throw cause;
+          await queueScan(path, payload);
+          setResult(t.queuedNotice);
+        }
+      }
+      event.currentTarget.reset();
+    } catch (error) { setResult(error instanceof Error && error.message === "offline_storage_unavailable" ? t.offlineStorageUnavailable : error instanceof Error && error.message === "permission_denied" ? t.denied : error instanceof Error ? error.message : t.error); }
+    finally { setBusy(false); }
+  }
+
+  async function discardFailedScan(action: OutboxAction) {
+    await removeWarehouseAction(action.id, identity.id);
+    await refreshQueue();
+  }
+  async function createManifest(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); const form = new FormData(event.currentTarget); setBusy(true); setResult("");
+    try {
+      const data = await apiRequest<Resource>("/warehouse/manifests", token, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ source_station_id: identity.station_id, destination_station_id: String(form.get("destination_station_id")) }) });
+      setResult(`${t.done}: ${String(data.code ?? data.id)}`); event.currentTarget.reset();
+    } catch (error) { setResult(error instanceof Error && error.message === "permission_denied" ? t.denied : error instanceof Error ? error.message : t.error); }
+    finally { setBusy(false); }
+  }
+  return <Page title={t.warehouse}>
+    {!identity.station_id && <div className="notice-card">{t.noStation}</div>}
+    <section className="info-card workflow-card offline-sync-card" aria-live="polite">
+      <div className="section-heading"><h2>{t.offlineSync}</h2><span className={`status-pill ${online ? "" : "sync-offline"}`}>{online ? t.online : t.offline}</span></div>
+      <div className="sync-summary"><span>{t.pendingScans}: {queue.filter((item) => item.state === "pending").length}</span><span>{t.failedScans}: {queue.filter((item) => item.state === "failed").length}</span><span>{t.lastSync}: {lastSuccessfulSync ? new Date(lastSuccessfulSync).toLocaleString(language === "ar" ? "ar" : "en") : t.neverSynced}</span></div>
+      <button className="secondary-button" onClick={() => void syncQueue()} disabled={!online || syncing || !queue.some((item) => item.state === "pending")}>{syncing ? t.syncing : t.syncNow}</button>
+      {storageError && <p className="form-error">{t.offlineStorageUnavailable}</p>}
+      {queue.length > 0 && <div className="resource-list">{queue.map((action) => <article className="resource-row" key={action.id}><strong>{action.payload.tracking_number}</strong><span>{action.state === "failed" ? t.scanNeedsReview : t.pendingScans}</span>{action.state === "failed" && <button className="secondary-button" onClick={() => void discardFailedScan(action)}>{t.removeScan}</button>}</article>)}</div>}
+    </section>
+    <div className="ops-grid">
+      <section className="info-card workflow-card"><h2>{t.receive}</h2><form className="action-form" onSubmit={(e) => void scan(e, "/warehouse/local-receipts")}><Field label={t.tracking} name="tracking_number" required /><Field label={t.version} name="expected_version" type="number" min="1" defaultValue="1" required /><button className="primary-button" disabled={busy}>{busy ? t.busy : t.submit}</button></form></section>
+      <section className="info-card workflow-card"><h2>{t.sort}</h2><form className="action-form" onSubmit={(e) => void scan(e, "/warehouse/sort-scans")}><Field label={t.tracking} name="tracking_number" required /><Field label={t.version} name="expected_version" type="number" min="1" defaultValue="1" required /><Field label={t.lane} name="lane" /><button className="primary-button" disabled={busy}>{busy ? t.busy : t.submit}</button></form></section>
+      <section className="info-card workflow-card"><h2>{t.manifest}</h2><form className="action-form" onSubmit={(e) => void createManifest(e)}><Field label={t.source} name="source_station_id" value={identity.station_id ?? ""} readOnly /><Field label={t.destination} name="destination_station_id" required /><button className="primary-button" disabled={busy || !identity.station_id}>{busy ? t.busy : t.open}</button></form></section>
+    </div>
+    {result && <div className="notice-card action-result" role="status"><strong>{t.result}</strong><span>{result}</span></div>}
+  </Page>;
+}
+
+function Merchant({ token, language }: { token: string; language: Language }) {
+  const t = copy[language]; const [result, setResult] = useState(""); const [busy, setBusy] = useState(false);
+  async function create(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); const form = new FormData(event.currentTarget); setBusy(true); setResult("");
+    const optional = (key: string) => String(form.get(key) ?? "").trim() || null;
+    const payload = { merchant_id: optional("merchant_id"), sender_id: optional("sender_id"), recipient_id: optional("recipient_id"), origin_station_id: optional("origin_station_id"), destination_station_id: optional("destination_station_id") };
+    try {
+      const data = await apiRequest<Resource>("/parcels", token, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+      setResult(`${t.created}: ${String(data.tracking_number)} (${String(data.id)})`); event.currentTarget.reset();
+    } catch (error) { setResult(error instanceof Error && error.message === "permission_denied" ? t.denied : error instanceof Error ? error.message : t.error); }
+    finally { setBusy(false); }
+  }
+  return <Page title={t.merchant}><section className="info-card workflow-card"><h2>{t.shipment}</h2><form className="action-form two-column" onSubmit={(e) => void create(e)}>
+    <Field label={t.merchantId} name="merchant_id" required /><Field label={t.sender} name="sender_id" required /><Field label={t.recipient} name="recipient_id" required /><Field label={t.origin} name="origin_station_id" required /><Field label={t.destinationStation} name="destination_station_id" required /><button className="primary-button" disabled={busy}>{busy ? t.busy : t.create}</button>
+  </form><p className="helper-copy">Shipment parties and station IDs must already exist. The server validates merchant membership and permissions; no prices are collected here.</p></section>{result && <div className="notice-card action-result" role="status">{result}</div>}</Page>;
+}
+
+function Support({ token, language }: { token: string; language: Language }) {
+  const t = copy[language]; const [parcel, setParcel] = useState<Resource | null>(null); const [error, setError] = useState("");
+  const [contact, setContact] = useState<{ owner_role: string; owner_email: string | null; coverage_timezone: string; coverage_start: string; coverage_end: string; escalation_role: string; escalation_email: string | null } | null>(null);
+  useEffect(() => { void publicApiRequest<typeof contact>("/public/support-contact").then((result) => setContact(result)).catch(() => setContact(null)); }, []);
+  async function lookup(event: FormEvent<HTMLFormElement>) { event.preventDefault(); const form = new FormData(event.currentTarget); setError(""); setParcel(null); try { setParcel(await apiRequest<Resource>(`/parcels/${encodeURIComponent(String(form.get("parcel_id")))}`, token)); } catch (cause) { setError(cause instanceof Error && cause.message === "permission_denied" ? t.workspaceApi : cause instanceof Error ? cause.message : t.error); } }
+  return <Page title={t.support}><section className="info-card workflow-card"><h2>{t.supportOwner}</h2>{contact?.owner_email ? <p><a href={`mailto:${contact.owner_email}`}>{contact.owner_email}</a></p> : <p>{t.supportUnavailable}</p>}{contact && <><p>{t.supportHours}: {contact.coverage_start}–{contact.coverage_end} ({contact.coverage_timezone})</p><h3>{t.escalation}</h3><p>{t.urgentEscalation}</p>{contact.escalation_email && <p><a href={`mailto:${contact.escalation_email}`}>{contact.escalation_email}</a></p>}</>}</section><section className="info-card workflow-card"><h2>{t.lookup}</h2><form className="action-form" onSubmit={(e) => void lookup(e)}><Field label={t.parcelUuid} name="parcel_id" required /><button className="primary-button">{t.search}</button></form>{error && <p className="form-error">{error}</p>}{parcel && <div className="resource-row lookup-result"><strong>{String(parcel.tracking_number)}</strong><span>{t.status}: {String(parcel.canonical_status ?? parcel.status)}</span></div>}</section></Page>;
+}
+
+type FinanceSetupData = {
+  accounts: Resource[];
+  configurations: Resource[];
+  plans: Resource[];
+  vouchers: Resource[];
+  journals: Resource[];
+  reversals: Resource[];
+  trialBalance: { lines: Resource[]; totals_by_currency: Record<string, Resource> };
+};
+
+function FinanceWorkspace({ token, language }: { token: string; language: Language }) {
+  const t = copy[language];
+  const [data, setData] = useState<FinanceSetupData>({ accounts: [], configurations: [], plans: [], vouchers: [], journals: [], reversals: [], trialBalance: { lines: [], totals_by_currency: {} } });
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [busy, setBusy] = useState(false);
+  async function load() {
+    setBusy(true); setError("");
+    try {
+      const [accounts, configurations, plans, vouchers, journals, reversals, trialBalance] = await Promise.all([
+        apiRequest<Resource[]>("/finance/accounts", token),
+        apiRequest<Resource[]>("/finance/configurations", token),
+        apiRequest<Resource[]>("/finance/plans", token),
+        apiRequest<Resource[]>("/finance/vouchers", token),
+        apiRequest<Resource[]>("/finance/journals", token),
+        apiRequest<Resource[]>("/finance/reversals", token),
+        apiRequest<{ lines: Resource[]; totals_by_currency: Record<string, Resource> }>("/finance/reports/trial-balance", token),
+      ]);
+      setData({ accounts, configurations, plans, vouchers, journals, reversals, trialBalance });
+    } catch { setError(t.loadFinanceError); }
+    finally { setBusy(false); }
+  }
+  useEffect(() => { void load(); }, [token]);
+  async function submit(path: string, payload: Resource) {
+    setBusy(true); setError(""); setNotice("");
+    try {
+      await apiRequest(path, token, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+      setNotice(t.saved); await load();
+    } catch (cause) { setError(cause instanceof Error ? cause.message : t.error); }
+    finally { setBusy(false); }
+  }
+  async function makeAccount(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); const f = new FormData(event.currentTarget);
+    const merchant = String(f.get("merchant_id") ?? "").trim();
+    await submit("/finance/accounts", { code: f.get("code"), name: f.get("name"), account_type: f.get("account_type"), currency: f.get("currency"), merchant_id: merchant || null });
+    event.currentTarget.reset();
+  }
+  async function makeConfiguration(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); const f = new FormData(event.currentTarget);
+    try {
+      const value = JSON.parse(String(f.get("value"))) as Resource;
+      await submit("/finance/configurations", { key: f.get("key"), value });
+      event.currentTarget.reset();
+    } catch { setError("Configuration value must be valid JSON."); }
+  }
+  async function makePlan(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); const f = new FormData(event.currentTarget);
+    const fee = String(f.get("monthly_fee_minor") ?? "").trim(); const allowance = String(f.get("parcel_allowance") ?? "").trim();
+    const currency = String(f.get("currency") ?? "").trim();
+    await submit("/finance/plans", { code: f.get("code"), name: f.get("name"), currency: currency || null, monthly_fee_minor: fee ? Number(fee) : null, parcel_allowance: allowance ? Number(allowance) : null, rules: {}, effective_from: f.get("effective_from") });
+    event.currentTarget.reset();
+  }
+  async function makeVoucher(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); const f = new FormData(event.currentTarget);
+    const driver = String(f.get("driver_id") ?? "").trim();
+    await submit("/finance/vouchers", { kind: f.get("kind"), amount_minor: Number(f.get("amount_minor")), currency: f.get("currency"), description: f.get("description"), debit_account_id: f.get("debit_account_id"), credit_account_id: f.get("credit_account_id"), driver_id: driver || null });
+    event.currentTarget.reset();
+  }
+  async function requestReversal(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); const f = new FormData(event.currentTarget);
+    await submit(`/finance/journals/${String(f.get("source_journal_id"))}/reversals`, { reason: f.get("reason") });
+    event.currentTarget.reset();
+  }
+  return <Page title={t.financeSetup}>
+    <div className="notice-card">{t.noLedger}</div>
+    <div className="section-heading"><span>{busy ? t.loading : ""}</span><button className="secondary-button" onClick={() => void load()}>{t.refresh}</button></div>
+    {error && <p className="form-error" role="alert">{error}</p>}{notice && <p className="success-message" role="status">{notice}</p>}
+    <div className="ops-grid finance-grid">
+      <section className="info-card workflow-card"><h2>{t.accountSetup}</h2><form className="action-form" onSubmit={(e) => void makeAccount(e)}>
+        <Field label={t.accountCode} name="code" required /><Field label={t.accountName} name="name" required />
+        <label className="workspace-field"><span>{t.accountType}</span><select name="account_type" required><option value="">—</option>{["asset", "liability", "equity", "revenue", "expense"].map((type) => <option key={type} value={type}>{type}</option>)}</select></label>
+        <Field label={t.currency} name="currency" required /><Field label={t.merchantUuid} name="merchant_id" />
+        <button className="primary-button" disabled={busy}>{t.addAccount}</button>
+      </form><div className="resource-list">{data.accounts.map((a) => <article className="resource-row" key={String(a.id)}><strong>{String(a.code)} · {String(a.currency)}</strong><span>{String(a.account_type)}{a.merchant_id ? " · merchant" : ""}</span></article>)}{!data.accounts.length && <p>{t.noItems}</p>}</div></section>
+      <section className="info-card workflow-card"><h2>{t.configurations}</h2><p className="helper-copy">{t.configHint}</p><form className="action-form" onSubmit={(e) => void makeConfiguration(e)}><Field label={t.configKey} name="key" required /><label className="workspace-field"><span>{t.configJson}</span><textarea name="value" required rows={4} placeholder={'{"LYD":"<configured asset account UUID>"}'} /></label><button className="primary-button" disabled={busy}>{t.addConfig}</button></form>
+        <div className="resource-list">{data.configurations.map((c) => <article className="resource-row" key={String(c.id)}><strong>{String(c.key)} v{String(c.version)} · {String(c.status)}</strong>{c.status === "draft" && <button className="secondary-button" disabled={busy} onClick={() => void submit(`/finance/configurations/${String(c.id)}/activate`, { expected_version: c.version })}>{t.approve}</button>}</article>)}{!data.configurations.length && <p>{t.noItems}</p>}</div></section>
+      <section className="info-card workflow-card"><h2>{t.plans}</h2><form className="action-form" onSubmit={(e) => void makePlan(e)}>
+        <Field label={t.accountCode} name="code" required /><Field label={t.accountName} name="name" required /><Field label={t.currency} name="currency" /><Field label={t.feeMinor} name="monthly_fee_minor" type="number" min="0" /><Field label={t.allowance} name="parcel_allowance" type="number" min="1" /><Field label={t.effectiveFrom} name="effective_from" type="date" required /><button className="primary-button" disabled={busy}>{t.addPlan}</button>
+      </form><div className="resource-list">{data.plans.map((plan) => <article className="resource-row" key={String(plan.id)}><strong>{String(plan.code)} v{String(plan.version)} · {String(plan.status)}</strong><span>{plan.monthly_fee_minor != null ? `${(Number(plan.monthly_fee_minor) / 1000).toFixed(3)} ${String(plan.currency)} / ${t.month} · ${String(plan.parcel_allowance)} ${t.parcels}` : t.negotiated}</span>{plan.status === "draft" && <button className="secondary-button" disabled={busy} onClick={() => void submit(`/finance/plans/${String(plan.id)}/activate`, { expected_version: plan.version })}>{t.approve}</button>}</article>)}{!data.plans.length && <p>{t.noItems}</p>}</div></section>
+      <section className="info-card workflow-card"><h2>{t.vouchers}</h2><form className="action-form" onSubmit={(e) => void makeVoucher(e)}>
+        <label className="workspace-field"><span>{t.voucherKind}</span><select name="kind" required><option value="operating_expense">{t.operatingExpense}</option><option value="driver_payment">{t.driverPayment}</option></select></label>
+        <Field label={t.amountMinor} name="amount_minor" type="number" min="1" required /><Field label={t.currency} name="currency" required /><Field label={t.description} name="description" required />
+        <label className="workspace-field"><span>{t.debitAccount}</span><select name="debit_account_id" required><option value="">—</option>{data.accounts.filter((a) => a.account_type === "expense").map((a) => <option key={String(a.id)} value={String(a.id)}>{String(a.code)} · {String(a.currency)}</option>)}</select></label>
+        <label className="workspace-field"><span>{t.creditAccount}</span><select name="credit_account_id" required><option value="">—</option>{data.accounts.filter((a) => a.account_type === "asset").map((a) => <option key={String(a.id)} value={String(a.id)}>{String(a.code)} · {String(a.currency)}</option>)}</select></label>
+        <Field label={t.driverUuid} name="driver_id" /><button className="primary-button" disabled={busy}>{t.createVoucher}</button>
+      </form><div className="resource-list">{data.vouchers.map((voucher) => <article className="resource-row" key={String(voucher.id)}><strong>{String(voucher.code)} · {String(voucher.kind)} · {String(voucher.amount_minor)} {String(voucher.currency)} · {String(voucher.status)}</strong><span className="voucher-actions">
+        {voucher.status === "draft" && <button className="secondary-button" disabled={busy} onClick={() => void submit(`/finance/vouchers/${String(voucher.id)}/approve`, {})}>{t.approveVoucher}</button>}
+        {voucher.status === "approved" && <button className="secondary-button" disabled={busy} onClick={() => { const payment_reference = window.prompt(t.paymentReference); if (payment_reference?.trim()) void submit(`/finance/vouchers/${String(voucher.id)}/pay`, { payment_reference: payment_reference.trim() }); }}>{t.payVoucher}</button>}
+      </span></article>)}{!data.vouchers.length && <p>{t.noItems}</p>}</div></section>
+      <section className="info-card workflow-card"><h2>{t.reversals}</h2><p className="helper-copy">{t.reversalOnlyFull}</p><form className="action-form" onSubmit={(e) => void requestReversal(e)}>
+        <label className="workspace-field"><span>{t.reversalSource}</span><select name="source_journal_id" required><option value="">—</option>{data.journals.filter((journal) => journal.reference_type !== "journal_reversal").map((journal) => <option key={String(journal.id)} value={String(journal.id)}>{String(journal.description)} · {String(journal.currency)} · {String(journal.id)}</option>)}</select></label>
+        <Field label={t.reversalReason} name="reason" required /><button className="primary-button" disabled={busy || data.journals.length === 0}>{t.requestReversal}</button>
+      </form><div className="resource-list">{data.reversals.map((reversal) => <article className="resource-row" key={String(reversal.id)}><strong>{String(reversal.status)} · {String(reversal.reason)} · {String(reversal.source_journal_id)}</strong><span className="voucher-actions">
+        {reversal.status === "draft" && <button className="secondary-button" disabled={busy} onClick={() => void submit(`/finance/reversals/${String(reversal.id)}/approve`, {})}>{t.approveVoucher}</button>}
+        {reversal.status === "approved" && <button className="secondary-button" disabled={busy} onClick={() => { const payment_reference = window.prompt(t.reversalReference); if (payment_reference?.trim()) void submit(`/finance/reversals/${String(reversal.id)}/post`, { payment_reference: payment_reference.trim() }); }}>{t.payVoucher}</button>}
+      </span></article>)}{!data.reversals.length && <p>{t.noItems}</p>}</div></section>
+      <section className="info-card workflow-card"><h2>{t.trialBalance}</h2><div className="resource-list">{data.trialBalance.lines.map((line) => <article className="resource-row" key={String(line.account_id)}><strong>{String(line.account_code)} · {String(line.currency)}</strong><span>{t.netDebit}: {String(line.net_debit_minor)}</span></article>)}{!data.trialBalance.lines.length && <p>{t.noLedgerRows}</p>}</div><div className="resource-list">{Object.entries(data.trialBalance.totals_by_currency).map(([currency, total]) => <article className="resource-row" key={currency}><strong>{currency}</strong><span>Dr {String(total.debits_minor)} / Cr {String(total.credits_minor)}</span></article>)}</div></section>
+    </div>
+  </Page>;
+}
+
+function Field(props: { label: string; name: string; required?: boolean; type?: string; min?: string; defaultValue?: string; value?: string; readOnly?: boolean }) {
+  return <label className="workspace-field"><span>{props.label}</span><input name={props.name} type={props.type ?? "text"} min={props.min} required={props.required} defaultValue={props.defaultValue} value={props.value} readOnly={props.readOnly} autoComplete="off" /></label>;
+}

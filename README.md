@@ -1,0 +1,62 @@
+# Al-Ramsha Unified Application and API
+
+Production hosting target: [Hetzner Cloud in Nuremberg, Germany](deploy/hetzner/README.md). The server, DNS, and backup bucket have not yet been provisioned.
+
+Al-Ramsha shared FastAPI backend and operational API slices. The owner selected one role-based client application with Android and browser/PWA targets. The unified client shell and role screens are in `client/unified/`; `android/driver/` remains the legacy driver reference during migration. See the [unified application decision](outputs/UNIFIED-APPLICATION-ARCHITECTURE.md), [complete specification](outputs/AL-RAMSHA-COMPLETE-SPECIFICATION.md), [technical architecture](outputs/TECHNICAL-ARCHITECTURE.md), and [requirements crosswalk](outputs/REQUIREMENTS-CROSSWALK.md).
+
+The project-local Node/npm toolchain is stored under ignored `.tools/`. From project PowerShell, run npm commands through `scripts\npm.cmd`, for example `.\scripts\npm.cmd --version`; this does not depend on PowerShell script policy or the machine-wide PATH.
+
+## Local setup
+
+Requires Python 3.12+, Docker Compose, and (for local test execution) a virtual environment.
+
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -e ".[dev]"
+Copy-Item .env.example .env
+docker compose up -d db
+alembic upgrade head
+uvicorn app.main:app --reload
+```
+
+Open `http://localhost:8000/docs`. Run automated tests with `pytest`; run style checks with `ruff check .`.
+
+## Unified client (local development)
+
+Start the API in one PowerShell window using the setup commands above. In a second PowerShell window from the project root:
+
+```powershell
+Set-Location .\client\unified
+..\..\scripts\npm.cmd install
+..\..\scripts\npm.cmd run dev
+```
+
+Open the Vite URL printed by the command (normally `http://localhost:5173`). The development server proxies `/api/v1` to `http://127.0.0.1:8000`. Sign in with an existing API account; `/auth/me` supplies the authorized workspaces. The client includes Driver, Operations, Warehouse, Merchant, Customer, Support, and Finance screens. The finance screen is an initial setup surface; use `/docs` for API workflows that do not have a client flow yet. The Customer screen uses public tracking, which returns statuses and times without personal details. The shared client now builds for Android through Capacitor. The legacy native driver app remains a migration reference; the unified web driver/warehouse workflows still need offline sync and full device acceptance.
+
+### Unified Android target
+
+From `client\unified` in PowerShell, set the API URL and build/sync the shared app bundle:
+
+```powershell
+$env:VITE_API_BASE_URL = 'http://10.0.2.2:8000/api/v1' # Android emulator talking to local API
+..\..\scripts\npm.cmd run android:sync
+Set-Location .\android
+..\gradlew.bat :app:assembleDebug
+```
+
+The debug APK is written to `client\unified\android\app\build\outputs\apk\debug\app-debug.apk`. For a release build, provide an HTTPS API URL and production signing configuration; do not ship the emulator URL.
+
+After applying migrations to a fresh PostgreSQL database, create the first operator with `python -m app.cli bootstrap-admin`. This command prompts for credentials without echoing the password and refuses to run once any user exists. Add the network's actual stations (no sample stations are created automatically) with `python -m app.cli create-station --code <CODE> --name <NAME>`.
+
+The local PostgreSQL database is confirmed at `0016_journal_reversals (head)`. Revisions `0006`–`0008` add scheduled station sessions, recipient pickup QR proof, bag/cage manifest containers, collection-batch linkage, optional parcel handling notes, and private parcel image evidence. Revision `0009_event_context_links` adds authenticated parcel event history and links lifecycle events to their collection batch/session or manifest. Apply pending revisions from this project folder after PostgreSQL is available with `alembic upgrade head` (PowerShell: `.\.venv\Scripts\alembic.exe upgrade head`). They preserve existing parcel and tracking rows. Restart Uvicorn after migration. `MEDIA_STORAGE_DIR` must point to private durable storage in deployed environments; local development defaults to the ignored `data/private-media` directory.
+
+Finance is a config-gated Phase 8 foundation with monthly merchant billing for merchant-paid home delivery and maker-checker expense and driver-payment vouchers. Revisions `eee8d45def7b` and `0011_subscription_billing` add versioned policies/plans, accounts, immutable balanced journal lines, COD collection, cash handover, maker-checker settlements, subscription invoices, and allowance usage. Migration `0012_home_delivery_fee` adds the recipient-paid home-delivery fee record and delivery-completion gate. Revisions `0013`–`0015` bill merchant-paid delivery fees monthly, add maker-checker expense/driver-payment vouchers, and grant finance managers the posting permission needed for approved payouts. `/docs` exposes `/api/v1/finance/*`. Migrations do not seed financial prices. The local development database now has eight LYD accounts (six shared and two scoped to merchant `TEST-77`), seven active door-delivery/subscription/COD/settlement configurations, and three active plans: Starter 200 LYD/50 parcels, Growth 300 LYD/110 parcels, and Business 600 LYD/250 parcels. The 10.000 LYD at-door fee and plans were approved through separate maker/checker users. These are local database records and must be configured separately in any other environment. COD and settlement cash mappings are active. Merchant `TEST-77` has its subscription receivable and COD payable accounts. Each additional merchant needs matching merchant-scoped accounts before invoicing or COD settlement. The finance manager creates drafts and a different finance approver activates configurations and plans. Create that local operator with `python -m app.cli create-user --email <EMAIL> --full-name <NAME> --role finance_manager`; the command prompts securely for a password. Recipient-payer delivery requires the driver to submit `home_delivery_payment_method`; the fee, balanced cash/revenue journal, delivery event, and QR proof commit together. The API shows the amount as dinars; its current integer ledger storage represents LYD at 1,000 subunits per dinar. Refund eligibility/payment execution and variance resolution, rate quoting, and advanced financial reporting remain unfinished. Enterprise remains negotiated and is not an active priced plan. The Finance workspace provides vouchers and ledger totals by account and currency. Expense and driver-payment amounts are entered explicitly and do not calculate compensation rules. Do not treat this foundation as production-ready accounting.
+
+To smoke-test the authenticated customer and parcel APIs against a running local API, run `python scripts/smoke_test_api.py --origin-station <ORIGIN_UUID> --destination-station <DESTINATION_UUID>`. The script prompts for the platform admin credentials, checks valid and rejected transitions, idempotent replay, and ordered parcel event history, and leaves labeled test records in the local database.
+
+To smoke-test the warehouse API flow, run `python scripts/smoke_test_warehouse.py --origin-station <ORIGIN_UUID> --destination-station <DESTINATION_UUID>`. It tests collection, sorting, dispatch, destination receipt, idempotent replay, manifest-linked parcel history, and missing/extra/damaged variance; it leaves labeled test records in the local database.
+
+To smoke-test the driver API flow, run `python scripts/smoke_test_driver.py --origin-station <ORIGIN_UUID> --destination-station <DESTINATION_UUID>`. It tests QR delivery proof, free-text failure notes, the two-attempt limit, and customer-recorded return authorization. It leaves labeled test records in the local database.
+
+`DATABASE_URL`, `JWT_SECRET_KEY`, `CORS_ALLOWED_ORIGINS`, `SUPPORT_OWNER_EMAIL`, `SUPPORT_ESCALATION_EMAIL`, and support coverage settings must be configured for deployment. The development JWT key is not suitable for production. Current validation: 36 backend tests pass using isolated SQLite and all 36 pass against a migrated disposable PostgreSQL 17 database; Ruff passes, npm audit reports zero vulnerabilities, and the web production build succeeds. A full Android debug build succeeded and the unified app was installed and launched on the connected emulator. The local PostgreSQL database is at `0016_journal_reversals (head)`, and the running API and browser client returned HTTP 200. Hosted CI, real field-device acceptance, browser/Android offline synchronization, complete financial reconciliation, Arabic RTL review, performance, backup/restore, and public deployment remain unverified. The Finance workspace supports vouchers, exact full journal reversals, and a trial balance; refund eligibility/payment policy and variance disposition still need approved rules. Customer self-service, complete driver/warehouse workflows, production Android signing, and deployment remain unfinished. See [Phase 1 review](outputs/PHASE-1-REVIEW.md), [lifecycle decisions](outputs/PARCEL-LIFECYCLE-REVIEW.md), [driver API notes](outputs/PHASE-4-DRIVER-OPERATIONS.md), [requirements crosswalk](outputs/REQUIREMENTS-CROSSWALK.md), [Phase 10 deployment foundation](outputs/PHASE-10-DEPLOYMENT-FOUNDATION.md), and [Phase 8 finance addendum](outputs/PHASE-8-FINANCE-ADDENDUM.md).

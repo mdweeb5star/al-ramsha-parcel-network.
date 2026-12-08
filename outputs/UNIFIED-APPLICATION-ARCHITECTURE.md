@@ -1,0 +1,82 @@
+# Unified Al-Ramsha Application Architecture
+
+**Decision:** One Al-Ramsha application with role-based workspaces replaces independent role-specific applications and portals.  
+**Date:** 2026-12-06  
+**Status:** Unified-product direction accepted by the owner; client-stack recommendation documented; migration is staged.
+
+## Product shape
+
+Al-Ramsha will have one client application, one sign-in and session model, one shared navigation shell, one localization system, and one client codebase. A signed-in user sees only workspaces permitted by their server-provided roles and permissions. Users who hold multiple roles can switch between those workspaces without changing accounts.
+
+The same responsive application is delivered as an installable Android app and as a browser/PWA experience. These are platform targets of one product, not separate role-specific applications. Driver, warehouse, merchant, customer, finance, support, and administration are feature modules inside that product. Public parcel tracking is an unauthenticated route within the browser/PWA target and exposes no private customer data.
+
+The server remains the authority for authentication, role and tenant scope, parcel state, pricing, subscription usage, COD, settlements, and financial ledger entries. Hiding a screen or button in the client is not an authorization boundary.
+
+## Client architecture
+
+Use React and TypeScript with a responsive component system and installable PWA behavior. Package the same client for Android through Capacitor. Native capabilities use adapters so the feature modules do not depend directly on platform APIs:
+
+- Authentication/session adapter stores revocable session material securely.
+- Scanner adapter uses the camera/barcode library available on the current platform.
+- Offline warehouse scan queue currently uses per-user IndexedDB in browsers and the Android WebView. Browser/WebView IndexedDB is not encrypted by this implementation; an encrypted native database adapter, protected reference-data cache, and driver queues remain future work.
+- Notification and location adapters request permission only for the relevant, disclosed workflows.
+- API client shares typed REST contracts, idempotency, error handling, locale, and trace metadata.
+
+Organize the client by shared shell and business capability, not by separate role applications:
+
+```text
+client/unified/
+  src/app/                 # sign-in, route guards, navigation, workspace switcher
+  src/shared/              # API, design system, locale, error and session handling
+  src/features/
+    driver/
+    warehouse/
+    merchant/
+    customer/
+    operations/
+    finance/
+    support/
+    public-tracking/
+  src/platform/            # browser/PWA and Capacitor adapters
+  android/                 # generated/maintained Capacitor Android host
+```
+
+The current Kotlin driver application is retained during migration as the working reference. Its completed operational flows are ported into the unified client and compared against the server contract before the legacy driver package is retired. Do not delete the current app or its data until the owner accepts feature parity and the unified build is verified on devices.
+
+## Workspace routing and authorization
+
+After sign-in, the client loads the authenticated identity and server-authorized workspace list from `GET /api/v1/auth/me`. The API returns workspace keys mapped from the user's role keys: `platform_admin`/`operations_manager`→`operations`, `driver_operator`/`driver`→`driver`, `warehouse_employee`/`warehouse_manager`→`warehouse`, `merchant`→`merchant`, `individual_customer`→`customer`, `finance_staff`→`finance`, and `customer_support`→`support`. It opens the user's default workspace when exactly one is available; otherwise it shows a workspace chooser. Every protected route requires both a relevant workspace grant in the client and server-side permission/tenant/station checks on every API request. A missing or expired grant sends the user back through session refresh or sign-in.
+
+The backend provides the workspace list in `/auth/me`. `client/unified/` implements sign-in, Arabic/English switching, and role-based navigation. Driver, Operations, Warehouse, Merchant, Customer, Support, and Finance screens are present. Operations reads network and fleet resources; Warehouse calls receive/sort/manifest APIs; Merchant submits parcels using existing UUID-based contracts; Support performs permission-checked parcel lookup; Customer tracking uses a privacy-limited public route. Finance provides setup forms for chart-of-accounts records, versioned account mappings, and subscription plan drafts with separate approver activation. Finance APIs implement balanced journals, COD collection, cash handover, subscription invoices/allowance use, and settlement generation/approval/payment. Transaction execution remains blocked until real currency/account mappings and approved plan values are configured. Variance resolution, rate calculation/extra charges, driver pay, expenses, refunds, and adjustment workflows remain pending. Customer account self-service is also pending.
+
+The public tracking route is deliberately separate from authenticated workspaces but remains part of the same application deployment. `GET /api/v1/public/tracking/{tracking_number}` accepts a tracking identifier and returns the current status plus event statuses/timestamps only; it omits customer identity, contact details, addresses, and event notes.
+
+## Delivery phases under the unified product
+
+Phases 1 and 2 remain the shared backend foundation. Phases 3 through 7 add workspaces to the same shell in sequence:
+
+1. Driver workspace, migrated from the existing native app.
+2. Warehouse workspace.
+3. Merchant workspace and subscription/shipment functions.
+4. Customer workspace and public-tracking route.
+5. Operations, administration, finance, and support workspaces.
+
+Finance rules, prices, fees, allowances, and settlement policy remain configurable and must not be invented by the client redesign. Existing Phase 8 financial scope, Phase 9 integration/acceptance, and Phase 10 deployment remain distinct delivery gates.
+
+## Assumptions and constraints
+
+- “One application” means one coherent product, client codebase, account/session system, and role-based shell; Android and browser/PWA are deployment targets of that product.
+- Public tracking remains reachable without an account through a privacy-limited route in the unified browser application.
+- Backend APIs and PostgreSQL remain shared; this decision does not duplicate or redesign the backend data model.
+- The existing driver APK remains available until the unified client has feature parity and is owner-accepted.
+- React/TypeScript/PWA with Capacitor is the selected implementation direction to serve both desktop administration and mobile operations from one client. Native integrations remain behind adapters.
+
+## Acceptance criteria
+
+- One branded application is installed or opened for every user role; there are no role-specific package IDs or independently built role portals.
+- Sign-in resolves the user's authorized workspaces and supports safe multi-role switching.
+- Each workspace enforces the same server-side role, tenant, station, and resource scope as the API.
+- The unified client supports Arabic RTL and English LTR throughout the shell and all delivered workspaces.
+- Warehouse receipt/sort scans use stable event IDs and explicit conflict review in the current IndexedDB queue. Driver operations, encryption at rest, full offline reference data, and device-level conflict/recovery acceptance remain delivery requirements.
+- Public tracking is available inside the browser target and never reveals sender/recipient personal data.
+- Legacy driver workflows are not removed until the unified client is built, device-verified, and accepted.
