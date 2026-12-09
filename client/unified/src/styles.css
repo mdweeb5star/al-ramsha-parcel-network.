@@ -73,6 +73,14 @@ button:disabled { opacity: .58; cursor: wait; }
 .status-pill { display: inline-flex; align-items: center; gap: 7px; padding: 5px 9px; border-radius: 999px; color: #2f6b4c !important; background: #e8f3eb; font-size: 11px !important; font-weight: 700; text-transform: capitalize; }
 .status-dot { width: 6px; height: 6px; border-radius: 50%; background: #4a9d69; }
 .schedule-section { margin-top: 34px; }
+.driver-run-detail { display: grid; gap: 14px; margin-top: 18px; padding: 18px; border: 1px solid var(--line); border-radius: 12px; background: #f9fbf8; }
+.driver-run-detail h3, .driver-run-detail h4 { margin: 0; color: var(--green); }
+.driver-parcel-card { min-height: 0; }
+.driver-parcel-card .section-heading { width: 100%; margin: 0; }
+.driver-parcel-card p { line-height: 1.5; overflow-wrap: anywhere; }
+.driver-attempt-form { width: 100%; margin-top: 8px; padding-top: 14px; border-top: 1px solid #edf0ed; }
+.driver-attempt-form .helper-copy { margin: 0; }
+.driver-attempt-form .primary-button { justify-self: start; }
 .section-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 14px; }
 .section-heading h2 { margin: 0; color: var(--green); font-size: 21px; }
 .secondary-button { padding: 8px 12px; border: 1px solid #cfd9d1; border-radius: 8px; color: var(--green); background: white; font-size: 12px; font-weight: 700; }

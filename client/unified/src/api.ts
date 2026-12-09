@@ -39,6 +39,46 @@ export interface DriverHome {
   driver_status: string;
 }
 
+export interface DeliveryRun {
+  id: string;
+  code: string;
+  station_id: string;
+  driver_id: string;
+  status: string;
+  version: number;
+  created_at: string;
+  dispatched_at: string | null;
+  completed_at: string | null;
+}
+
+export interface DeliveryRunParcel {
+  parcel_id: string;
+  tracking_number: string;
+  status: string;
+  parcel_version: number;
+  attempts_used: number;
+  attempts_remaining: number;
+  recipient_name: string;
+  recipient_phone: string | null;
+  recipient_address: string | null;
+  special_handling_notes: string | null;
+  home_delivery_payer: "merchant" | "recipient" | null;
+}
+
+export interface DeliveryRunDetail extends DeliveryRun {
+  parcels: DeliveryRunParcel[];
+}
+
+export interface DeliveryAttemptResult {
+  parcel_id: string;
+  attempt_number: number;
+  attempt_status: string;
+  parcel_status: string;
+  parcel_version: number;
+  home_delivery_fee_amount_dinars: string | null;
+  home_delivery_fee_currency: string | null;
+}
+
 const apiBase = (import.meta.env.VITE_API_BASE_URL || "/api/v1").replace(/\/$/, "");
 
 export class ApiError extends Error {
@@ -105,4 +145,30 @@ export function readIdentity(token: string): Promise<Identity> {
 
 export function readDriverHome(token: string): Promise<DriverHome> {
   return apiRequest<DriverHome>("/drivers/me", token);
+}
+
+export function readDeliveryRuns(token: string): Promise<DeliveryRun[]> {
+  return apiRequest<DeliveryRun[]>("/runs", token);
+}
+
+export function readDeliveryRun(token: string, runId: string): Promise<DeliveryRunDetail> {
+  return apiRequest<DeliveryRunDetail>(`/runs/${encodeURIComponent(runId)}`, token);
+}
+
+export function submitDeliveryAttempt(
+  token: string,
+  runId: string,
+  parcel: DeliveryRunParcel,
+  values: { outcome: "delivered" | "failed"; proof_qr?: string; home_delivery_payment_method?: string; failure_reason?: "recipient_unavailable" | "other"; notes?: string },
+  clientEventId: string,
+): Promise<DeliveryAttemptResult> {
+  return apiRequest<DeliveryAttemptResult>(`/runs/${encodeURIComponent(runId)}/parcels/${encodeURIComponent(parcel.parcel_id)}/attempt`, token, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      client_event_id: clientEventId,
+      expected_parcel_version: parcel.parcel_version,
+      ...values,
+    }),
+  });
 }
