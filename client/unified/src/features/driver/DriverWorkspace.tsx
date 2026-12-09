@@ -1,14 +1,25 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import {
   ApiError,
+  closeStationSession,
+  createStationSession,
+  endDriverShift,
+  lookupDriverParcel,
+  readActiveDriverShift,
   readDeliveryRun,
   readDeliveryRuns,
   readDriverHome,
+  readStationSession,
+  scanRecipientPickup,
+  scanStationSessionParcel,
+  startDriverShift,
   submitDeliveryAttempt,
   type DeliveryRun,
   type DeliveryRunDetail,
   type DeliveryRunParcel,
   type DriverHome,
+  type DriverShift,
+  type StationSession,
 } from "../../api";
 
 type Language = "en" | "ar";
@@ -20,12 +31,19 @@ type AttemptValues = {
   notes?: string;
 };
 
+function localDateValue(): string {
+  const today = new Date();
+  const month = String(today.getMonth() + 1).padStart(2, "0");
+  const day = String(today.getDate()).padStart(2, "0");
+  return `${today.getFullYear()}-${month}-${day}`;
+}
+
 const text = {
   en: {
     title: "Driver workspace", assignedStation: "Assigned mobile station", noStation: "No mobile station is assigned to this driver.",
     schedules: "Station schedule", noSchedules: "No active station schedules are configured.", license: "License", status: "Driver status",
     refresh: "Refresh", loading: "Loading driver workspace…", profileError: "Could not load the driver profile. Check that this account has an active driver profile.",
-    active: "Active", weekdays: ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"],
+    active: "Active", weekdays: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"],
     runs: "Assigned delivery runs", noRuns: "No delivery runs are assigned to this driver.", run: "Run", runStatus: "Run status",
     parcels: "Parcels", noParcels: "This run has no parcels.", attempts: "Attempts", remaining: "remaining", recipient: "Recipient",
     address: "Delivery address", phone: "Phone", specialHandling: "Handling notes", noValue: "Not provided", delivered: "Delivered",
@@ -37,12 +55,21 @@ const text = {
     noAttempt: "No attempts remain for this parcel.", onlineOnly: "Delivery attempts require a live connection. The server confirms each attempt and applies the two-attempt limit.",
     loadRunsError: "Could not load assigned delivery runs.", actionError: "Could not record the delivery attempt.", stale: "The parcel changed since this run was loaded. Refresh the run before recording another attempt.",
     deliveredFee: "Fee recorded", merchantFeeBilled: "Added to the merchant subscription invoice", statusLabel: "Status", refreshRun: "Refresh run", selectRun: "View run",
+    shift: "Driver shift", startShift: "Start shift", endShift: "End shift", shiftActive: "Shift active", shiftInactive: "No active shift",
+    trackingNumber: "Tracking number",
+    noScheduleForDate: "No active station schedule matches this date. Choose another service date.",
+    unfinishedRunBlocksShiftEnd: "Complete the active delivery run before ending the shift.",
+    stationSession: "Mobile-station session", noSession: "No active station session is saved on this device.", openSession: "Open session", closeSession: "Close session",
+    serviceType: "Station service", serviceDate: "Service date", collection: "Collection", distribution: "Distribution", sessionCode: "Session", sessionOpen: "Open",
+    scanParcel: "Scan parcel", scanPickup: "Record recipient QR pickup", pickupQr: "Recipient pickup QR", scanSaved: "Station scan recorded", pickupSaved: "Recipient pickup recorded",
+    trackingRequired: "Enter or scan the parcel tracking number.", sessionNeedsShift: "Start a driver shift before opening a station session.", sessionClosed: "This station session is closed.",
+    shiftActionError: "Could not update the driver shift.", sessionActionError: "Could not update the station session.", parcelScanError: "Could not record the parcel scan.", shiftEndingBlocked: "Close the active station session before ending the shift.",
   },
   ar: {
     title: "مساحة عمل السائق", assignedStation: "المحطة المتنقلة المسندة", noStation: "لم تُسند محطة متنقلة إلى هذا السائق.",
     schedules: "جدول المحطة", noSchedules: "لا توجد جداول محطات نشطة.", license: "الرخصة", status: "حالة السائق",
     refresh: "تحديث", loading: "جارٍ تحميل مساحة عمل السائق…", profileError: "تعذر تحميل ملف السائق. تحقق من أن الحساب لديه ملف سائق نشط.",
-    active: "نشطة", weekdays: ["الأحد", "الإثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"],
+    active: "نشطة", weekdays: ["الإثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت", "الأحد"],
     runs: "جولات التوصيل المسندة", noRuns: "لا توجد جولات توصيل مسندة إلى هذا السائق.", run: "الجولة", runStatus: "حالة الجولة",
     parcels: "الطرود", noParcels: "لا تحتوي هذه الجولة على طرود.", attempts: "المحاولات", remaining: "متبقية", recipient: "المستلم",
     address: "عنوان التوصيل", phone: "الهاتف", specialHandling: "ملاحظات التعامل", noValue: "غير متوفر", delivered: "تم التوصيل",
@@ -54,11 +81,23 @@ const text = {
     noAttempt: "لا توجد محاولات متبقية لهذا الطرد.", onlineOnly: "تتطلب محاولات التوصيل اتصالاً مباشراً. يؤكد الخادم كل محاولة ويطبق حد المحاولتين.",
     loadRunsError: "تعذر تحميل جولات التوصيل المسندة.", actionError: "تعذر تسجيل محاولة التوصيل.", stale: "تغيرت حالة الطرد منذ تحميل الجولة. حدّث الجولة قبل تسجيل محاولة أخرى.",
     deliveredFee: "تم تسجيل الرسم", merchantFeeBilled: "أُضيف إلى فاتورة اشتراك التاجر", statusLabel: "الحالة", refreshRun: "تحديث الجولة", selectRun: "عرض الجولة",
+    shift: "وردية السائق", startShift: "بدء الوردية", endShift: "إنهاء الوردية", shiftActive: "الوردية نشطة", shiftInactive: "لا توجد وردية نشطة",
+    trackingNumber: "رقم التتبع",
+    noScheduleForDate: "لا يوجد جدول محطة نشط يطابق هذا التاريخ. اختر تاريخ خدمة آخر.",
+    unfinishedRunBlocksShiftEnd: "أكمل جولة التوصيل النشطة قبل إنهاء الوردية.",
+    stationSession: "جلسة المحطة المتنقلة", noSession: "لا توجد جلسة محطة نشطة محفوظة على هذا الجهاز.", openSession: "فتح جلسة", closeSession: "إغلاق الجلسة",
+    serviceType: "خدمة المحطة", serviceDate: "تاريخ الخدمة", collection: "استلام", distribution: "توزيع", sessionCode: "الجلسة", sessionOpen: "مفتوحة",
+    scanParcel: "مسح الطرد", scanPickup: "تسجيل رمز استلام المستلم", pickupQr: "رمز QR لاستلام المستلم", scanSaved: "تم تسجيل مسح المحطة", pickupSaved: "تم تسجيل استلام المستلم",
+    trackingRequired: "أدخل أو امسح رقم تتبع الطرد.", sessionNeedsShift: "ابدأ وردية السائق قبل فتح جلسة المحطة.", sessionClosed: "جلسة المحطة مغلقة.",
+    shiftActionError: "تعذر تحديث وردية السائق.", sessionActionError: "تعذر تحديث جلسة المحطة.", parcelScanError: "تعذر تسجيل مسح الطرد.", shiftEndingBlocked: "أغلق جلسة المحطة النشطة قبل إنهاء الوردية.",
   },
 } satisfies Record<Language, Record<string, string | string[]>>;
 
 export function DriverWorkspace({ token, language }: { token: string; language: Language }) {
   const [home, setHome] = useState<DriverHome | null>(null);
+  const [activeShift, setActiveShift] = useState<DriverShift | null>(null);
+  const [activeSession, setActiveSession] = useState<StationSession | null>(null);
+  const [sessionDate, setSessionDate] = useState(localDateValue);
   const [runs, setRuns] = useState<DeliveryRun[]>([]);
   const [runDetail, setRunDetail] = useState<DeliveryRunDetail | null>(null);
   const [selectedRunId, setSelectedRunId] = useState("");
@@ -66,6 +105,7 @@ export function DriverWorkspace({ token, language }: { token: string; language: 
   const [runsFailed, setRunsFailed] = useState(false);
   const [failed, setFailed] = useState(false);
   const [busyParcelId, setBusyParcelId] = useState("");
+  const [busyAction, setBusyAction] = useState(false);
   const [notice, setNotice] = useState("");
   const [actionError, setActionError] = useState("");
   const pendingEvents = useRef<Record<string, string>>({});
@@ -75,8 +115,9 @@ export function DriverWorkspace({ token, language }: { token: string; language: 
     setLoading(true);
     setFailed(false);
     setRunsFailed(false);
+    let result: DriverHome;
     try {
-      const result = await readDriverHome(token);
+      result = await readDriverHome(token);
       setHome(result);
     } catch {
       setFailed(true);
@@ -84,8 +125,9 @@ export function DriverWorkspace({ token, language }: { token: string; language: 
       return;
     }
     try {
-      const assignedRuns = await readDeliveryRuns(token);
+      const [assignedRuns, shift] = await Promise.all([readDeliveryRuns(token), readActiveDriverShift(token)]);
       setRuns(assignedRuns);
+      setActiveShift(shift);
       setSelectedRunId((current) => assignedRuns.some((run) => run.id === current) ? current : assignedRuns[0]?.id ?? "");
     } catch {
       setRunsFailed(true);
@@ -107,6 +149,88 @@ export function DriverWorkspace({ token, language }: { token: string; language: 
 
   useEffect(() => { void load(); }, [load]);
   useEffect(() => { void loadRun(selectedRunId); }, [loadRun, selectedRunId]);
+  useEffect(() => {
+    if (!home) return;
+    let sessionId: string | null = null;
+    try { sessionId = localStorage.getItem(`alramsha:driver-session:${home.user_id}`); }
+    catch { /* Session operations remain usable for this page lifetime. */ }
+    if (!sessionId) { setActiveSession(null); return; }
+    void readStationSession(token, sessionId).then((session) => {
+      setActiveSession(session.status === "open" ? session : null);
+      if (session.status !== "open") localStorage.removeItem(`alramsha:driver-session:${home.user_id}`);
+    }).catch(() => setActiveSession(null));
+  }, [home, token]);
+
+  async function updateShift() {
+    if (!home?.station) return;
+    if (activeSession?.status === "open") { setActionError(t.shiftEndingBlocked); return; }
+    if (activeShift && runsFailed) { setActionError(t.loadRunsError); return; }
+    if (activeShift && runs.some((run) => run.status === "dispatched")) { setActionError(t.unfinishedRunBlocksShiftEnd); return; }
+    setBusyAction(true); setActionError(""); setNotice("");
+    try {
+      const shift = activeShift
+        ? await endDriverShift(token, activeShift, crypto.randomUUID())
+        : await startDriverShift(token, crypto.randomUUID());
+      setActiveShift(shift.ended_at ? null : shift);
+      setNotice(shift.ended_at ? t.shiftInactive : t.shiftActive);
+    } catch (error) {
+      setActionError(`${t.shiftActionError} ${error instanceof Error ? error.message : ""}`);
+    } finally { setBusyAction(false); }
+  }
+
+  async function openSession(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!activeShift) { setActionError(t.sessionNeedsShift); return; }
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
+    const scheduleId = String(form.get("schedule_id"));
+    const serviceDate = String(form.get("service_date"));
+    setBusyAction(true); setActionError(""); setNotice("");
+    try {
+      const session = await createStationSession(token, scheduleId, serviceDate);
+      setActiveSession(session);
+      try { localStorage.setItem(`alramsha:driver-session:${home!.user_id}`, session.id); } catch { /* Keep the session in memory. */ }
+      setNotice(`${t.sessionOpen}: ${session.code}`);
+      formElement.reset();
+    } catch (error) {
+      setActionError(`${t.sessionActionError} ${error instanceof Error ? error.message : ""}`);
+    } finally { setBusyAction(false); }
+  }
+
+  async function scanStation(event: FormEvent<HTMLFormElement>, recipientPickup = false) {
+    event.preventDefault();
+    if (!activeSession || activeSession.status !== "open") { setActionError(t.sessionClosed); return; }
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
+    const trackingNumber = String(form.get("tracking_number") ?? "").trim();
+    const qrPayload = String(form.get("pickup_qr") ?? "").trim();
+    if (recipientPickup && !qrPayload) { setActionError(t.trackingRequired); return; }
+    if (!trackingNumber) { setActionError(t.trackingRequired); return; }
+    setBusyAction(true); setActionError(""); setNotice("");
+    try {
+      const parcel = await lookupDriverParcel(token, trackingNumber);
+      const result = recipientPickup
+        ? await scanRecipientPickup(token, activeSession.id, parcel, qrPayload, crypto.randomUUID())
+        : await scanStationSessionParcel(token, activeSession.id, parcel, crypto.randomUUID());
+      setNotice(`${recipientPickup ? t.pickupSaved : t.scanSaved}: ${result.tracking_number} · ${result.parcel_status}`);
+      formElement.reset();
+    } catch (error) {
+      setActionError(`${t.parcelScanError} ${error instanceof Error ? error.message : ""}`);
+    } finally { setBusyAction(false); }
+  }
+
+  async function finishSession() {
+    if (!activeSession) return;
+    setBusyAction(true); setActionError(""); setNotice("");
+    try {
+      await closeStationSession(token, activeSession.id);
+      setActiveSession(null);
+      if (home) { try { localStorage.removeItem(`alramsha:driver-session:${home.user_id}`); } catch { /* The server has already closed the session. */ } }
+      setNotice(t.sessionClosed);
+    } catch (error) {
+      setActionError(`${t.sessionActionError} ${error instanceof Error ? error.message : ""}`);
+    } finally { setBusyAction(false); }
+  }
 
   async function recordAttempt(event: FormEvent<HTMLFormElement>, parcel: DeliveryRunParcel, values: AttemptValues) {
     event.preventDefault();
@@ -136,6 +260,13 @@ export function DriverWorkspace({ token, language }: { token: string; language: 
   if (failed || !home) return <div className="notice-card error-card">{t.profileError}<button className="secondary-button" onClick={() => void load()}>{t.refresh}</button></div>;
 
   const weekdays = t.weekdays as string[];
+  const chosenWeekday = sessionDate ? (new Date(`${sessionDate}T12:00:00`).getDay() + 6) % 7 : -1;
+  const eligibleSchedules = home.schedules.filter((schedule) => schedule.is_active
+    && ["collection", "distribution"].includes(schedule.service_type)
+    && schedule.weekday === chosenWeekday
+    && (!schedule.effective_from || sessionDate >= schedule.effective_from)
+    && (!schedule.effective_to || sessionDate <= schedule.effective_to));
+  const hasUnfinishedRun = runs.some((run) => run.status === "dispatched");
   return (
     <div className="workspace-page">
       <div className="page-heading">
@@ -169,6 +300,50 @@ export function DriverWorkspace({ token, language }: { token: string; language: 
         )}
       </section>
       <section className="schedule-section">
+        <div className="section-heading"><h2>{t.shift}</h2></div>
+        <div className="info-card driver-shift-card">
+          <span className="status-pill">{activeShift ? t.shiftActive : t.shiftInactive}</span>
+          {activeShift && <span>{new Date(activeShift.started_at).toLocaleString(language === "ar" ? "ar" : "en")}</span>}
+          <button className={activeShift ? "secondary-button" : "primary-button"} onClick={() => void updateShift()} disabled={busyAction || !home.station || (!!activeShift && (runsFailed || activeSession?.status === "open" || hasUnfinishedRun))}>
+            {busyAction ? t.saving : activeShift ? t.endShift : t.startShift}
+          </button>
+        {activeShift && activeSession?.status === "open" && <span className="helper-copy">{t.shiftEndingBlocked}</span>}
+        {activeShift && activeSession?.status !== "open" && hasUnfinishedRun && <span className="helper-copy">{t.unfinishedRunBlocksShiftEnd}</span>}
+        </div>
+      </section>
+      <section className="schedule-section">
+        <div className="section-heading"><h2>{t.stationSession}</h2></div>
+        {activeSession?.status === "open" ? (
+          <div className="workflow-card driver-run-detail">
+            <div className="section-heading"><strong>{t.sessionCode}: {activeSession.code}</strong><span className="status-pill">{activeSession.kind === "collection" ? t.collection : t.distribution} · {activeSession.service_date}</span></div>
+            <form className="action-form" onSubmit={(event) => void scanStation(event)}>
+              <label className="workspace-field"><span>{t.trackingNumber}</span><input name="tracking_number" autoComplete="off" required /></label>
+              <button className="primary-button" disabled={busyAction}>{busyAction ? t.saving : t.scanParcel}</button>
+            </form>
+            {activeSession.kind === "distribution" && <form className="action-form driver-attempt-form" onSubmit={(event) => void scanStation(event, true)}>
+              <label className="workspace-field"><span>{t.trackingNumber}</span><input name="tracking_number" autoComplete="off" required /></label>
+              <label className="workspace-field"><span>{t.pickupQr}</span><input name="pickup_qr" autoComplete="off" required /></label>
+              <button className="primary-button" disabled={busyAction}>{busyAction ? t.saving : t.scanPickup}</button>
+            </form>}
+            <button className="secondary-button" onClick={() => void finishSession()} disabled={busyAction}>{t.closeSession}</button>
+          </div>
+        ) : (
+          <div className="workflow-card driver-run-detail">
+            <p className="helper-copy">{t.noSession}</p>
+            <form className="action-form" onSubmit={(event) => void openSession(event)}>
+              <label className="workspace-field"><span>{t.serviceType}</span><select name="schedule_id" required defaultValue="">
+                <option value="" disabled>—</option>
+                {eligibleSchedules.map((schedule) => <option key={schedule.id} value={schedule.id}>{schedule.service_type === "collection" ? t.collection : t.distribution} · {weekdays[schedule.weekday]} · {schedule.starts_at.slice(0, 5)}–{schedule.ends_at.slice(0, 5)}</option>)}
+              </select></label>
+              <label className="workspace-field"><span>{t.serviceDate}</span><input type="date" name="service_date" value={sessionDate} onChange={(event) => setSessionDate(event.target.value)} required /></label>
+              <button className="primary-button" disabled={busyAction || !activeShift || eligibleSchedules.length === 0}>{busyAction ? t.saving : t.openSession}</button>
+            </form>
+            {!activeShift && <p className="helper-copy">{t.sessionNeedsShift}</p>}
+            {activeShift && eligibleSchedules.length === 0 && <p className="helper-copy">{t.noScheduleForDate}</p>}
+          </div>
+        )}
+      </section>
+      <section className="schedule-section">
         <div className="section-heading"><h2>{t.runs}</h2><button className="secondary-button" onClick={() => void load()}>{t.refresh}</button></div>
         <p className="helper-copy">{t.onlineOnly}</p>
         {runsFailed && <div className="notice-card error-card">{t.loadRunsError}</div>}
@@ -196,9 +371,8 @@ export function DriverWorkspace({ token, language }: { token: string; language: 
             </article>
           ))}
         </div>}
-        {notice && <div className="notice-card action-result" role="status">{notice}</div>}
-        {actionError && <div className="notice-card error-card" role="alert">{actionError}</div>}
       </section>
+      {(notice || actionError) && <div className={`notice-card action-result${actionError ? " error-card" : ""}`} role={actionError ? "alert" : "status"}>{actionError || notice}</div>}
     </div>
   );
 }

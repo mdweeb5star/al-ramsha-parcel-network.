@@ -26,6 +26,8 @@ export interface StationSchedule {
   weekday: number;
   starts_at: string;
   ends_at: string;
+  effective_from: string | null;
+  effective_to: string | null;
   is_active: boolean;
 }
 
@@ -77,6 +79,48 @@ export interface DeliveryAttemptResult {
   parcel_version: number;
   home_delivery_fee_amount_dinars: string | null;
   home_delivery_fee_currency: string | null;
+}
+
+export interface DriverShift {
+  id: string;
+  driver_id: string;
+  station_id: string;
+  start_client_event_id: string;
+  end_client_event_id: string | null;
+  started_at: string;
+  ended_at: string | null;
+  version: number;
+}
+
+export interface DriverParcel {
+  id: string;
+  tracking_number: string;
+  status: string;
+  version: number;
+  origin_station_id: string;
+  destination_station_id: string;
+}
+
+export interface StationSession {
+  id: string;
+  code: string;
+  station_id: string;
+  schedule_id: string;
+  collection_batch_id: string | null;
+  service_date: string;
+  kind: "collection" | "distribution";
+  status: string;
+  opened_at: string;
+  closed_at: string | null;
+}
+
+export interface StationSessionScanResult {
+  session_id: string;
+  parcel_id: string;
+  tracking_number: string;
+  action: string;
+  parcel_status: string;
+  parcel_version: number;
 }
 
 const apiBase = (import.meta.env.VITE_API_BASE_URL || "/api/v1").replace(/\/$/, "");
@@ -171,4 +215,55 @@ export function submitDeliveryAttempt(
       ...values,
     }),
   });
+}
+
+export function readActiveDriverShift(token: string): Promise<DriverShift | null> {
+  return apiRequest<DriverShift | null>("/drivers/me/shifts/active", token);
+}
+
+export function startDriverShift(token: string, clientEventId: string): Promise<DriverShift> {
+  return apiRequest<DriverShift>("/drivers/me/shifts", token, {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ client_event_id: clientEventId }),
+  });
+}
+
+export function endDriverShift(token: string, shift: DriverShift, clientEventId: string): Promise<DriverShift> {
+  return apiRequest<DriverShift>(`/drivers/me/shifts/${encodeURIComponent(shift.id)}/end`, token, {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ client_event_id: clientEventId, expected_version: shift.version }),
+  });
+}
+
+export function lookupDriverParcel(token: string, trackingNumber: string): Promise<DriverParcel> {
+  return apiRequest<DriverParcel>(`/drivers/me/parcels/${encodeURIComponent(trackingNumber)}`, token);
+}
+
+export function createStationSession(token: string, scheduleId: string, serviceDate: string): Promise<StationSession> {
+  return apiRequest<StationSession>("/station-sessions", token, {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ schedule_id: scheduleId, service_date: serviceDate }),
+  });
+}
+
+export function readStationSession(token: string, sessionId: string): Promise<StationSession> {
+  return apiRequest<StationSession>(`/station-sessions/${encodeURIComponent(sessionId)}`, token);
+}
+
+export function scanStationSessionParcel(token: string, sessionId: string, parcel: DriverParcel, clientEventId: string): Promise<StationSessionScanResult> {
+  return apiRequest<StationSessionScanResult>(`/station-sessions/${encodeURIComponent(sessionId)}/scans`, token, {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ tracking_number: parcel.tracking_number, expected_version: parcel.version, client_event_id: clientEventId }),
+  });
+}
+
+export function scanRecipientPickup(token: string, sessionId: string, parcel: DriverParcel, qrPayload: string, clientEventId: string): Promise<StationSessionScanResult> {
+  return apiRequest<StationSessionScanResult>(`/station-sessions/${encodeURIComponent(sessionId)}/pickup-scans`, token, {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ tracking_number: parcel.tracking_number, qr_payload: qrPayload, expected_version: parcel.version, client_event_id: clientEventId }),
+  });
+}
+
+export function closeStationSession(token: string, sessionId: string): Promise<StationSession> {
+  return apiRequest<StationSession>(`/station-sessions/${encodeURIComponent(sessionId)}/close`, token, { method: "POST" });
 }
