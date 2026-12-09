@@ -21,6 +21,7 @@ const copy = {
     supportOwner: "Accountable manager", supportHours: "Coverage hours", escalation: "Escalation", urgentEscalation: "For security, data, service outage, or financial incidents, contact the platform administrator immediately. Unresolved standard issues escalate after one coverage hour.", supportUnavailable: "Support contact is not configured on this server.",
     financeSetup: "Finance workspace", configurations: "Versioned configuration", accountSetup: "Chart of accounts", plans: "Subscription plans", subscriptions: "Merchant subscriptions", addSubscription: "Create subscription", startsOn: "Starts on", endsOn: "Ends on", issueInvoice: "Issue invoice", invoices: "Invoices", invoicePeriodStart: "Invoice period start", invoicePeriodEnd: "Invoice period end", recordInvoicePayment: "Record invoice payment", paymentMethod: "Payment method", confirmInvoicePayment: "Confirm that this invoice has been paid before recording it.", amount: "Amount", period: "Period", addAccount: "Create account", addConfig: "Save configuration draft", addPlan: "Save plan draft", approve: "Activate (second approver)", currency: "Currency (3 letter code)", accountCode: "Account code", accountName: "Account name", accountType: "Account type", merchantUuid: "Merchant ID (for merchant-specific liability/receivable)", configKey: "Configuration key", configJson: "JSON value", configHint: "Use the mapping form below to map accounts by currency. Cash mappings require an asset account; revenue mappings require a revenue account.", mappingSetup: "Account mappings", mappingKey: "Mapping", mappingAccount: "Financial account", saveMappingDraft: "Save mapping draft", feeMinor: "Monthly fee (ledger units; 1 LYD = 1,000)", allowance: "Monthly parcel allowance", effectiveFrom: "Effective from", month: "month", parcels: "parcels/month", negotiated: "Negotiated plan (not activated)", draft: "Draft", active: "Active", loadFinanceError: "Could not load finance setup. Check the account permissions and API.", saved: "Saved", noItems: "No records yet.", noLedger: "Enter only owner-approved monthly prices and financial rules. Recipient home delivery is 10 LYD at the door; merchant-paid home delivery is added to the monthly invoice. Expense and driver payments use a manually entered amount and require a second approver.", vouchers: "Expenses and driver payments", voucherKind: "Voucher type", operatingExpense: "Operating expense", driverPayment: "Driver payment", amountMinor: "Amount (ledger units; 1 LYD = 1,000)", description: "Description", debitAccount: "Expense account", creditAccount: "Cash/asset account", driverUuid: "Driver user ID (driver payments only)", paymentReference: "Payment reference", createVoucher: "Create voucher draft", approveVoucher: "Approve", payVoucher: "Record payment", trialBalance: "Trial balance", netDebit: "Net debit", noLedgerRows: "No posted journal lines yet.", reversals: "Journal reversals", reversalSource: "Source posted journal", reversalReason: "Reason for reversal", requestReversal: "Request exact full reversal", reversalReference: "Refund or correction reference", reversalOnlyFull: "Creates an exact full reversal of the selected posted journal. A different user must approve it; partial refunds are not supported.",
     tableEmpty: "No records returned.", id: "ID", code: "Code", name: "Name", state: "Status", actions: "Actions",
+    provisionDriver: "Create driver account", driverName: "Driver full name", driverEmail: "Driver email", driverPhone: "Phone number", driverStation: "Mobile station", initialPassword: "Initial password (12 characters minimum)", createDriver: "Create driver", driverCreated: "Driver account created", passwordShareNote: "Share the initial password with the driver through a private channel. It is never displayed again.", chooseStation: "Select an active mobile station", driverCreateError: "Could not create the driver account. Check station, email, and permissions.",
   },
   ar: {
     operations: "مساحة العمليات", warehouse: "مساحة المستودع", merchant: "مساحة التاجر", customer: "مساحة العميل", finance: "المساحة المالية", support: "مساحة الدعم",
@@ -32,6 +33,7 @@ const copy = {
     supportOwner: "مدير الدعم المسؤول", supportHours: "ساعات التغطية", escalation: "التصعيد", urgentEscalation: "في الحوادث الأمنية أو تسرب البيانات أو توقف الخدمة أو الفروقات المالية، تواصل فوراً مع مسؤول المنصة. تُصعّد الحالات العادية غير المحلولة بعد ساعة تغطية واحدة.", supportUnavailable: "لم يتم إعداد جهة اتصال الدعم على هذا الخادم.",
     customerApi: "واجهات الخدمة الذاتية للعملاء غير متاحة بعد. يمكن استخدام التتبع العام الذي لا يعرض البيانات الشخصية.", trackParcel: "تتبع طرد", trackingNumber: "رقم التتبع", currentStatus: "الحالة الحالية", history: "سجل الحالات", trackingNotFound: "لم يُعثر على طرد بهذا الرقم.", workspaceApi: "لا يملك هذا الحساب صلاحية البحث عن الطرود.", tableEmpty: "لا توجد سجلات.", id: "المعرّف", code: "الرمز", name: "الاسم", state: "الحالة", actions: "الإجراءات",
     financeSetup: "المساحة المالية", configurations: "الإعدادات ذات الإصدارات", accountSetup: "دليل الحسابات", plans: "خطط الاشتراك", subscriptions: "اشتراكات التجار", addSubscription: "إنشاء اشتراك", startsOn: "تاريخ البدء", endsOn: "تاريخ الانتهاء", issueInvoice: "إصدار فاتورة", invoices: "الفواتير", invoicePeriodStart: "بداية فترة الفاتورة", invoicePeriodEnd: "نهاية فترة الفاتورة", recordInvoicePayment: "تسجيل سداد الفاتورة", paymentMethod: "طريقة الدفع", confirmInvoicePayment: "تأكد من سداد الفاتورة قبل تسجيل الدفع.", amount: "المبلغ", period: "الفترة", addAccount: "إنشاء حساب", addConfig: "حفظ مسودة إعداد", addPlan: "حفظ مسودة خطة", approve: "تفعيل (بموافقة مستخدم ثانٍ)", currency: "العملة (3 أحرف)", accountCode: "رمز الحساب", accountName: "اسم الحساب", accountType: "نوع الحساب", merchantUuid: "معرّف التاجر (لحساب التزام/ذمم خاص بالتاجر)", configKey: "مفتاح الإعداد", configJson: "قيمة JSON", configHint: "استخدم النموذج أدناه لربط الحسابات بالعملة. يتطلب النقد حساب أصول والإيراد حساب إيراد.", mappingSetup: "ربط الحسابات", mappingKey: "نوع الربط", mappingAccount: "الحساب المالي", saveMappingDraft: "حفظ مسودة الربط", feeMinor: "الرسوم الشهرية (وحدات الدفتر؛ 1 د.ل = 1000 وحدة)", allowance: "حد الطرود الشهري", effectiveFrom: "تاريخ السريان", month: "شهرياً", parcels: "طرداً/شهر", negotiated: "خطة بتسعير متفاوض عليه (غير مفعلة)", draft: "مسودة", active: "نشط", loadFinanceError: "تعذر تحميل إعداد المالية. تحقق من الصلاحيات وواجهة API.", saved: "تم الحفظ", noItems: "لا توجد سجلات بعد.", noLedger: "أدخل فقط الرسوم الشهرية والقواعد التي اعتمدها المالك. رسوم التوصيل المنزلي على المستلم هي 10 د.ل عند الباب؛ ورسوم التاجر تُضاف إلى الفاتورة الشهرية. تتطلب المصروفات ومدفوعات السائقين مبلغاً يدوياً وموافقة مستخدم ثانٍ.", vouchers: "المصروفات ومدفوعات السائقين", voucherKind: "نوع السند", operatingExpense: "مصروف تشغيلي", driverPayment: "دفعة سائق", amountMinor: "المبلغ (وحدات الدفتر؛ 1 د.ل = 1000 وحدة)", description: "الوصف", debitAccount: "حساب المصروف", creditAccount: "الحساب النقدي/الأصول", driverUuid: "معرّف مستخدم السائق (للدفعات فقط)", paymentReference: "مرجع الدفع", createVoucher: "إنشاء مسودة سند", approveVoucher: "موافقة", payVoucher: "تسجيل الدفع", trialBalance: "ميزان المراجعة", netDebit: "صافي المدين", noLedgerRows: "لا توجد قيود مرحلة بعد.", reversals: "عكس القيود المالية", reversalSource: "القيد الأصلي المُرحّل", reversalReason: "سبب العكس", requestReversal: "طلب عكس كامل للقيد", reversalReference: "مرجع الاسترداد أو التصحيح", reversalOnlyFull: "ينشئ عكساً كاملاً مطابقاً للقيد المختار. يجب أن يعتمده مستخدم ثانٍ؛ الاسترداد الجزئي غير مدعوم.",
+    provisionDriver: "إنشاء حساب سائق", driverName: "الاسم الكامل للسائق", driverEmail: "بريد السائق الإلكتروني", driverPhone: "رقم الهاتف", driverStation: "المحطة المتنقلة", initialPassword: "كلمة المرور الأولية (12 حرفاً على الأقل)", createDriver: "إنشاء السائق", driverCreated: "تم إنشاء حساب السائق", passwordShareNote: "شارك كلمة المرور الأولية مع السائق عبر قناة خاصة. لن تُعرض مرة أخرى.", chooseStation: "اختر محطة متنقلة نشطة", driverCreateError: "تعذر إنشاء حساب السائق. تحقق من المحطة والبريد والصلاحيات.",
   },
 } satisfies Record<Language, Record<string, string>>;
 
@@ -87,11 +89,55 @@ function Operations({ token, language }: { token: string; language: Language }) 
   useEffect(() => { void load(); }, [token]);
   return <Page title={t.operations}>
     <div className="section-heading"><span>{loading ? t.loading : ""}</span><button className="secondary-button" onClick={() => void load()}>{t.refresh}</button></div>
+    <DriverProvisionForm token={token} language={language} stations={data.stations ?? []} onCreated={() => void load()} />
     <div className="ops-grid">{operationResources.map(([key]) => <section className="info-card ops-card" key={key}>
       <div className="section-heading"><h2>{t[key]}</h2><span className="status-pill">{data[key]?.length ?? 0}</span></div>
       {errors[key] ? <p className="form-error">{errors[key] === "permission_denied" ? t.denied : t.error}</p> : data[key]?.length ? <div className="resource-list">{data[key].map((row, index) => <article className="resource-row" key={String(row.id ?? row.code ?? index)}><strong>{String(row.name ?? row.trading_name ?? row.plate_number ?? row.user_id ?? row.code ?? row.id)}</strong><span>{String(row.code ?? row.legal_name ?? row.status ?? (row.is_active === undefined ? "" : row.is_active ? "Active" : "Inactive"))}</span></article>)}</div> : <p>{loading ? t.loading : t.tableEmpty}</p>}
     </section>)}</div>
   </Page>;
+}
+
+function DriverProvisionForm({ token, language, stations, onCreated }: { token: string; language: Language; stations: Resource[]; onCreated: () => void }) {
+  const t = copy[language];
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState("");
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const values = new FormData(form);
+    setBusy(true); setResult("");
+    try {
+      const created = await apiRequest<Resource>("/drivers/provision", token, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          full_name: String(values.get("full_name")).trim(),
+          email: String(values.get("email")).trim(),
+          phone_number: String(values.get("phone_number")).trim(),
+          password: String(values.get("password")),
+          station_code: String(values.get("station_code")),
+        }),
+      });
+      setResult(`${t.driverCreated}: ${String(created.full_name)} (${String(created.email)}) · ${String(created.station_code)}`);
+      form.reset();
+      onCreated();
+    } catch (cause) {
+      setResult(cause instanceof Error && cause.message === "permission_denied" ? t.denied : cause instanceof Error && cause.message === "active_mobile_station_not_found" ? t.chooseStation : cause instanceof Error && cause.message === "user_email_already_exists" ? "This email already has an account." : t.driverCreateError);
+    } finally { setBusy(false); }
+  }
+  return <section className="info-card workflow-card">
+    <h2>{t.provisionDriver}</h2>
+    <form className="action-form two-column" onSubmit={(event) => void submit(event)}>
+      <Field label={t.driverName} name="full_name" required />
+      <Field label={t.driverEmail} name="email" type="email" required />
+      <Field label={t.driverPhone} name="phone_number" type="tel" required />
+      <label><span>{t.driverStation}</span><select name="station_code" required defaultValue=""><option value="" disabled>{t.chooseStation}</option>{stations.filter((station) => station.is_active === true).map((station) => <option key={String(station.id)} value={String(station.code)}>{String(station.code)} — {String(station.name)}</option>)}</select></label>
+      <Field label={t.initialPassword} name="password" type="password" minLength={12} autoComplete="new-password" required />
+      <button className="primary-button" disabled={busy || stations.filter((station) => station.is_active === true).length === 0}>{busy ? t.busy : t.createDriver}</button>
+    </form>
+    <p className="helper-copy">{t.passwordShareNote}</p>
+    {result && <p className={result.startsWith(t.driverCreated) ? "notice-card action-result" : "form-error"} role="status">{result}</p>}
+  </section>;
 }
 
 function Warehouse({ token, identity, language }: { token: string; identity: Identity; language: Language }) {
@@ -435,6 +481,6 @@ function FinanceWorkspace({ token, language }: { token: string; language: Langua
   </Page>;
 }
 
-function Field(props: { label: string; name: string; required?: boolean; type?: string; min?: string; defaultValue?: string; value?: string; readOnly?: boolean }) {
-  return <label className="workspace-field"><span>{props.label}</span><input name={props.name} type={props.type ?? "text"} min={props.min} required={props.required} defaultValue={props.defaultValue} value={props.value} readOnly={props.readOnly} autoComplete="off" /></label>;
+function Field(props: { label: string; name: string; required?: boolean; type?: string; min?: string; minLength?: number; autoComplete?: string; defaultValue?: string; value?: string; readOnly?: boolean }) {
+  return <label className="workspace-field"><span>{props.label}</span><input name={props.name} type={props.type ?? "text"} min={props.min} minLength={props.minLength} required={props.required} defaultValue={props.defaultValue} value={props.value} readOnly={props.readOnly} autoComplete={props.autoComplete ?? "off"} /></label>;
 }

@@ -93,6 +93,30 @@ class DriverRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     user_id: UUID
     license_number: str | None
+    phone_number: str | None = None
+    status: str
+
+
+class DriverProvisionCreate(BaseModel):
+    email: str = Field(
+        min_length=6,
+        max_length=320,
+        pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$",
+    )
+    full_name: str = Field(min_length=1, max_length=160)
+    phone_number: str = Field(min_length=3, max_length=40)
+    password: str = Field(min_length=12, max_length=128)
+    station_code: str = Field(min_length=1, max_length=40)
+    license_number: str | None = Field(default=None, max_length=80)
+
+
+class DriverProvisionRead(BaseModel):
+    user_id: UUID
+    email: str
+    full_name: str
+    phone_number: str
+    station_id: UUID
+    station_code: str
     status: str
 
 

@@ -2,13 +2,14 @@ from datetime import UTC, datetime
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.permissions import require_permission
+from app.core.security import hash_password
 from app.db.session import get_db
-from app.models.identity import Station, User
+from app.models.identity import Permission, Role, Station, User
 from app.models.network import (
     DriverProfile,
     DriverVehicleAssignment,
@@ -24,6 +25,8 @@ from app.schemas.network import (
     CityCreate,
     CityRead,
     DriverCreate,
+    DriverProvisionCreate,
+    DriverProvisionRead,
     DriverRead,
     DriverVehicleAssign,
     MerchantCreate,
@@ -244,6 +247,87 @@ def create_driver(
     row = DriverProfile(**payload.model_dump())
     db.add(row)
     return _save(db, row)
+
+
+@router.post(
+    "/drivers/provision",
+    response_model=DriverProvisionRead,
+    status_code=status.HTTP_201_CREATED,
+    tags=["fleet"],
+)
+def provision_driver(
+    payload: DriverProvisionCreate,
+    db: Session = Depends(get_db),
+    _u: User = Depends(require_permission("fleet.manage")),
+):
+    email = payload.email.strip().lower()
+    if "@" not in email or email.startswith("@") or email.endswith("@"):
+        raise HTTPException(422, "valid_email_required")
+    if db.scalar(select(User.id).where(func.lower(User.email) == email)):
+        raise HTTPException(409, "user_email_already_exists")
+
+    station = db.scalar(
+        select(Station)
+        .join(MobileStationProfile, MobileStationProfile.station_id == Station.id)
+        .where(
+            func.lower(Station.code) == payload.station_code.strip().lower(),
+            Station.is_active.is_(True),
+            MobileStationProfile.is_active.is_(True),
+        )
+    )
+    if station is None:
+        raise HTTPException(422, "active_mobile_station_not_found")
+
+    driver_role = db.scalar(select(Role).where(Role.key == "driver"))
+    if driver_role is None:
+        driver_role = Role(key="driver", name="Driver")
+        db.add(driver_role)
+        db.flush()
+    driver_permissions = list(
+        db.scalars(select(Permission).where(Permission.key.in_(["delivery.operate", "cod.collect"])))
+    )
+    permission_keys = {permission.key for permission in driver_permissions}
+    if "delivery.operate" not in permission_keys:
+        raise HTTPException(503, "driver_permissions_not_configured")
+    if {permission.key for permission in driver_role.permissions} - {"delivery.operate", "cod.collect"}:
+        raise HTTPException(503, "driver_role_permissions_misconfigured")
+    for permission in driver_permissions:
+        if permission not in driver_role.permissions:
+            driver_role.permissions.append(permission)
+
+    user = User(
+        email=email,
+        full_name=payload.full_name.strip(),
+        password_hash=hash_password(payload.password),
+        is_active=True,
+        station_id=station.id,
+        roles=[driver_role],
+    )
+    try:
+        db.add(user)
+        db.flush()
+        profile = DriverProfile(
+            user_id=user.id,
+            license_number=payload.license_number,
+            phone_number=payload.phone_number.strip(),
+            status="active",
+        )
+        db.add(profile)
+        db.commit()
+        db.refresh(user)
+        db.refresh(profile)
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(409, "duplicate_or_invalid_record") from None
+    return DriverProvisionRead(
+        user_id=user.id,
+        email=user.email,
+        full_name=user.full_name,
+        phone_number=profile.phone_number,
+        station_id=station.id,
+        station_code=station.code,
+        status=profile.status,
+    )
 
 
 @router.get("/vehicles", response_model=list[VehicleRead], tags=["fleet"])
