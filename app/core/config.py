@@ -1,5 +1,6 @@
 from functools import lru_cache
 from pathlib import PurePosixPath
+from urllib.parse import urlsplit
 
 from pydantic import SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -25,6 +26,12 @@ class Settings(BaseSettings):
     support_coverage_timezone: str = "Africa/Tripoli"
     support_coverage_start: str = "09:00"
     support_coverage_end: str = "19:00"
+    brevo_api_key: SecretStr | None = None
+    password_reset_from_email: str | None = None
+    password_reset_from_name: str = "Al-Ramsha"
+    password_reset_base_url: str | None = None
+    password_reset_ttl_minutes: int = 30
+    password_reset_request_cooldown_seconds: int = 60
 
     @field_validator("database_url", mode="before")
     @classmethod
@@ -90,11 +97,40 @@ class Settings(BaseSettings):
                     raise ValueError
             except (TypeError, ValueError) as exc:
                 raise ValueError(f"{name} must use 24-hour HH:MM format") from exc
+        if not 5 <= self.password_reset_ttl_minutes <= 120:
+            raise ValueError("PASSWORD_RESET_TTL_MINUTES must be between 5 and 120")
+        if not 30 <= self.password_reset_request_cooldown_seconds <= 3600:
+            raise ValueError("PASSWORD_RESET_REQUEST_COOLDOWN_SECONDS must be between 30 and 3600")
+        if self.password_reset_base_url:
+            reset_url = urlsplit(self.password_reset_base_url)
+            if (
+                reset_url.scheme not in {"http", "https"}
+                or not reset_url.hostname
+                or reset_url.query
+                or reset_url.fragment
+            ):
+                raise ValueError("PASSWORD_RESET_BASE_URL must be an HTTP(S) page URL without query or fragment")
+            if self.app_env.lower() == "production" and reset_url.scheme != "https":
+                raise ValueError("PASSWORD_RESET_BASE_URL must use HTTPS in production")
+        if self.password_reset_from_email and (
+            "@" not in self.password_reset_from_email
+            or any(char.isspace() for char in self.password_reset_from_email)
+        ):
+            raise ValueError("PASSWORD_RESET_FROM_EMAIL must be a valid email address")
         return self
 
     @property
     def allowed_origins(self) -> list[str]:
         return [origin.strip() for origin in self.cors_allowed_origins.split(",") if origin.strip()]
+
+    @property
+    def password_reset_email_configured(self) -> bool:
+        return bool(
+            self.brevo_api_key
+            and self.brevo_api_key.get_secret_value().strip()
+            and self.password_reset_from_email
+            and self.password_reset_base_url
+        )
 
 
 @lru_cache

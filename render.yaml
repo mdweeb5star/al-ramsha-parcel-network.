@@ -37,6 +37,18 @@ services:
         value: "09:00"
       - key: SUPPORT_COVERAGE_END
         value: "19:00"
+      - key: BREVO_API_KEY
+        sync: false
+      - key: PASSWORD_RESET_FROM_EMAIL
+        sync: false
+      - key: PASSWORD_RESET_FROM_NAME
+        value: Al-Ramsha
+      - key: PASSWORD_RESET_BASE_URL
+        value: https://alramsha-mdweeb5star-test-web.onrender.com
+      - key: PASSWORD_RESET_TTL_MINUTES
+        value: "30"
+      - key: PASSWORD_RESET_REQUEST_COOLDOWN_SECONDS
+        value: "60"
 
   - type: web
     name: alramsha-mdweeb5star-test-web

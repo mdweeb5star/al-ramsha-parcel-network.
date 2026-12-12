@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { readIdentity, signIn, type Identity } from "./api";
+import { readIdentity, requestPasswordReset, resetPassword, signIn, type Identity } from "./api";
 import { DriverWorkspace } from "./features/driver/DriverWorkspace";
 import { OtherWorkspace } from "./features/workspaces/OtherWorkspaces";
 
@@ -12,7 +12,23 @@ const copy = {
     signIn: "Sign in",
     email: "Email address",
     password: "Password",
-    forgotPassword: "Forgot password? Contact the manager",
+    forgotPassword: "Forgot password?",
+    backToSignIn: "Back to sign in",
+    resetRequestTitle: "Reset your password",
+    resetRequestHelp: "Enter the email registered to your account. If it exists, we’ll send a one-time reset link.",
+    sendResetLink: "Send reset link",
+    sendingResetLink: "Sending…",
+    resetRequested: "If an account exists for that address, a reset link will be sent.",
+    resetUnavailable: "Self-service password reset is not available yet. Please try again later.",
+    resetRequestFailed: "Could not request a reset link. Check your connection and try again.",
+    newPasswordTitle: "Choose a new password",
+    newPassword: "New password (12 characters minimum)",
+    confirmPassword: "Confirm new password",
+    passwordsDoNotMatch: "The passwords do not match.",
+    resetPassword: "Change password",
+    resettingPassword: "Changing password…",
+    resetSuccess: "Password changed. You can now sign in.",
+    resetTokenInvalid: "This reset link is invalid or expired. Request a new one.",
     continue: "Continue",
     signingIn: "Signing in…",
     chooseWorkspace: "Choose a workspace",
@@ -36,7 +52,23 @@ const copy = {
     signIn: "تسجيل الدخول",
     email: "البريد الإلكتروني",
     password: "كلمة المرور",
-    forgotPassword: "نسيت كلمة المرور؟ تواصل مع المدير",
+    forgotPassword: "نسيت كلمة المرور؟",
+    backToSignIn: "العودة إلى تسجيل الدخول",
+    resetRequestTitle: "إعادة تعيين كلمة المرور",
+    resetRequestHelp: "أدخل البريد الإلكتروني المسجل في حسابك. إذا كان مسجلاً، سنرسل رابط إعادة تعيين لمرة واحدة.",
+    sendResetLink: "إرسال رابط إعادة التعيين",
+    sendingResetLink: "جارٍ الإرسال…",
+    resetRequested: "إذا كان هناك حساب بهذا البريد، فسيتم إرسال رابط إعادة التعيين.",
+    resetUnavailable: "إعادة تعيين كلمة المرور ذاتياً غير متاحة حالياً. حاول لاحقاً.",
+    resetRequestFailed: "تعذر طلب رابط إعادة التعيين. تحقق من الاتصال ثم أعد المحاولة.",
+    newPasswordTitle: "اختر كلمة مرور جديدة",
+    newPassword: "كلمة مرور جديدة (12 حرفاً على الأقل)",
+    confirmPassword: "تأكيد كلمة المرور الجديدة",
+    passwordsDoNotMatch: "كلمتا المرور غير متطابقتين.",
+    resetPassword: "تغيير كلمة المرور",
+    resettingPassword: "جارٍ تغيير كلمة المرور…",
+    resetSuccess: "تم تغيير كلمة المرور. يمكنك تسجيل الدخول الآن.",
+    resetTokenInvalid: "رابط إعادة التعيين غير صالح أو منتهي الصلاحية. اطلب رابطاً جديداً.",
     continue: "متابعة",
     signingIn: "جارٍ تسجيل الدخول…",
     chooseWorkspace: "اختر مساحة العمل",
@@ -178,10 +210,82 @@ function LoginPage({
   const t = copy[language];
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [resetToken, setResetToken] = useState(() => {
+    return new URLSearchParams(window.location.hash.slice(1)).get("password-reset") ?? "";
+  });
+  const [screen, setScreen] = useState<"login" | "request" | "reset">(() => resetToken ? "reset" : "login");
+  const [resetBusy, setResetBusy] = useState(false);
+  const [resetError, setResetError] = useState<string | null>(null);
+  const [resetNotice, setResetNotice] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (window.location.hash.includes("password-reset=")) {
+      window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}`);
+    }
+  }, []);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     await onSubmit(email.trim(), password);
+  }
+
+  async function handleResetRequest(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setResetBusy(true);
+    setResetError(null);
+    setResetNotice(null);
+    try {
+      await requestPasswordReset(email.trim());
+      setResetNotice(t.resetRequested);
+    } catch (cause) {
+      const message = cause instanceof Error ? cause.message : "request_failed";
+      setResetError(message === "password_reset_unavailable" ? t.resetUnavailable : t.resetRequestFailed);
+    } finally {
+      setResetBusy(false);
+    }
+  }
+
+  async function handlePasswordReset(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setResetError(null);
+    setResetNotice(null);
+    if (!resetToken) {
+      setResetError(t.resetTokenInvalid);
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setResetError(t.passwordsDoNotMatch);
+      return;
+    }
+    setResetBusy(true);
+    try {
+      await resetPassword(resetToken, newPassword);
+      setPassword("");
+      setNewPassword("");
+      setConfirmPassword("");
+      setResetToken("");
+      setScreen("login");
+      setResetNotice(t.resetSuccess);
+    } catch {
+      setResetError(t.resetTokenInvalid);
+    } finally {
+      setResetBusy(false);
+    }
+  }
+
+  function openResetRequest() {
+    setResetError(null);
+    setResetNotice(null);
+    setScreen("request");
+  }
+
+  function backToLogin() {
+    setResetError(null);
+    setResetNotice(null);
+    setResetToken("");
+    setScreen("login");
   }
 
   return (
@@ -196,8 +300,8 @@ function LoginPage({
         <div className="login-topline"><LanguageToggle language={language} setLanguage={setLanguage} /></div>
         <div className="login-form-wrap">
           <p className="eyebrow">{t.brand}</p>
-          <h2>{t.signIn}</h2>
-          <form onSubmit={handleSubmit}>
+          <h2>{screen === "login" ? t.signIn : screen === "request" ? t.resetRequestTitle : t.newPasswordTitle}</h2>
+          {screen === "login" && <form onSubmit={handleSubmit}>
             <label>
               <span>{t.email}</span>
               <input type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} />
@@ -207,17 +311,41 @@ function LoginPage({
               <input type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
             </label>
             {error && <p className="form-error" role="alert">{error}</p>}
+            {resetNotice && <p className="success-message" role="status">{resetNotice}</p>}
             <button className="primary-button" type="submit" disabled={busy}>
               {busy ? t.signingIn : t.continue}
               {!busy && <span aria-hidden="true">→</span>}
             </button>
-          </form>
-          <a
-            className="text-button login-reset-link"
-            href="mailto:mdweeb5star@gmail.com?subject=Al-Ramsha%20password%20reset%20request"
-          >
-            {t.forgotPassword}
-          </a>
+            <button className="text-button login-reset-link" type="button" onClick={openResetRequest}>{t.forgotPassword}</button>
+          </form>}
+          {screen === "request" && <form onSubmit={(event) => void handleResetRequest(event)}>
+            <p className="helper-copy">{t.resetRequestHelp}</p>
+            <label>
+              <span>{t.email}</span>
+              <input type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+            </label>
+            {resetError && <p className="form-error" role="alert">{resetError}</p>}
+            {resetNotice && <p className="success-message" role="status">{resetNotice}</p>}
+            <button className="primary-button" type="submit" disabled={resetBusy}>
+              {resetBusy ? t.sendingResetLink : t.sendResetLink}
+            </button>
+            <button className="text-button login-reset-link" type="button" onClick={backToLogin}>{t.backToSignIn}</button>
+          </form>}
+          {screen === "reset" && <form onSubmit={(event) => void handlePasswordReset(event)}>
+            <label>
+              <span>{t.newPassword}</span>
+              <input type="password" autoComplete="new-password" minLength={12} maxLength={128} required value={newPassword} onChange={(e) => setNewPassword(e.target.value)} />
+            </label>
+            <label>
+              <span>{t.confirmPassword}</span>
+              <input type="password" autoComplete="new-password" minLength={12} maxLength={128} required value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} />
+            </label>
+            {resetError && <p className="form-error" role="alert">{resetError}</p>}
+            <button className="primary-button" type="submit" disabled={resetBusy}>
+              {resetBusy ? t.resettingPassword : t.resetPassword}
+            </button>
+            <button className="text-button login-reset-link" type="button" onClick={backToLogin}>{t.backToSignIn}</button>
+          </form>}
         </div>
         <footer className="login-footer">© Al-Ramsha Parcel Network</footer>
       </section>

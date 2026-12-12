@@ -169,6 +169,33 @@ export async function publicApiRequest<T>(path: string): Promise<T> {
   return (await response.json()) as T;
 }
 
+async function publicApiPost<T>(path: string, body: unknown): Promise<T> {
+  const response = await fetch(`${apiBase}${path}`, {
+    method: "POST",
+    headers: { Accept: "application/json", "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (!response.ok) {
+    let detail = `http_${response.status}`;
+    try {
+      const result = (await response.json()) as { detail?: string };
+      if (result.detail) detail = result.detail;
+    } catch {
+      // Keep the status-based message if the server returns no JSON body.
+    }
+    throw new Error(detail);
+  }
+  return (await response.json()) as T;
+}
+
+export function requestPasswordReset(email: string): Promise<{ message: string }> {
+  return publicApiPost("/auth/password-reset/request", { email });
+}
+
+export function resetPassword(token: string, newPassword: string): Promise<{ message: string }> {
+  return publicApiPost("/auth/password-reset/confirm", { token, new_password: newPassword });
+}
+
 export async function signIn(email: string, password: string): Promise<string> {
   const body = new URLSearchParams({ username: email, password });
   const response = await fetch(`${apiBase}/auth/token`, {

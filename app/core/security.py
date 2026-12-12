@@ -17,12 +17,13 @@ def verify_password(password: str, hashed: str) -> bool:
     return password_hash.verify(password, hashed)
 
 
-def create_access_token(user_id: UUID) -> str:
+def create_access_token(user_id: UUID, password_version: int = 0) -> str:
     settings = get_settings()
     now = datetime.now(UTC)
     return jwt.encode(
         {
             "sub": str(user_id),
+            "pwdv": password_version,
             "iat": now,
             "exp": now + timedelta(minutes=settings.access_token_minutes),
         },
@@ -31,7 +32,7 @@ def create_access_token(user_id: UUID) -> str:
     )
 
 
-def decode_access_token(token: str) -> UUID:
+def decode_access_token(token: str) -> tuple[UUID, int]:
     settings = get_settings()
     claims = jwt.decode(
         token,
@@ -39,4 +40,7 @@ def decode_access_token(token: str) -> UUID:
         algorithms=[settings.jwt_algorithm],
         options={"require": ["sub", "exp"]},
     )
-    return UUID(claims["sub"])
+    password_version = claims.get("pwdv", 0)
+    if not isinstance(password_version, int) or password_version < 0:
+        raise jwt.InvalidTokenError("invalid_password_version")
+    return UUID(claims["sub"]), password_version

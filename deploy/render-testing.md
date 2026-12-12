@@ -12,6 +12,18 @@ This is a disposable test environment only. Render free web services can sleep a
 
 The free API has no persistent disk. Uploaded test media disappears after a restart or spin-down. The API is configured with a temporary `/tmp` media directory for this reason.
 
+## Self-service password reset email
+
+The API sends password-reset messages through Brevo's transactional email API over HTTPS. Render's free web services block outbound SMTP on ports 25, 465, and 587, so SMTP credentials will not work from this test deployment.
+
+1. Create a Brevo account and a transactional API key.
+2. Add a sender address in Brevo and complete its verification. Configure domain authentication if Brevo requires it for the sender.
+3. In the Render API service's Environment settings, add `BREVO_API_KEY` as a secret and set `PASSWORD_RESET_FROM_EMAIL` to the verified sender address. Keep `PASSWORD_RESET_FROM_NAME` as `Al-Ramsha` unless you prefer another sender name.
+4. Set `PASSWORD_RESET_BASE_URL` to the exact HTTPS URL of the static site. `render.yaml` sets the test site URL.
+5. Save the environment changes and redeploy the API service. Its startup command applies the password-reset migration.
+
+The public request endpoint gives the same response whether or not an account exists. Reset tokens are random, stored only as hashes, expire after 30 minutes, are single-use, and a password change invalidates existing access tokens. Requests for the same account are throttled by the configured cooldown.
+
 ## Create the first test administrator
 
 Render free web services do not provide dashboard shell or SSH access, so create the first user from the project on your Windows computer using the database's **External Database URL**. Do not paste that URL into chat or commit it. From PowerShell in the project folder, run this block; it masks the URL as you type and the CLI masks the new password:

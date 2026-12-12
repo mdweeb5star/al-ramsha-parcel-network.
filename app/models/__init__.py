@@ -24,7 +24,7 @@ from app.models.finance import (
     SubscriptionPlan,
     SubscriptionUsage,
 )
-from app.models.identity import Permission, Role, Station, User
+from app.models.identity import PasswordResetToken, Permission, Role, Station, User
 from app.models.network import (
     DriverProfile,
     DriverVehicleAssignment,
@@ -96,6 +96,7 @@ __all__ = [
     "ParcelLabel",
     "ParcelMedia",
     "ParcelStatus",
+    "PasswordResetToken",
     "Permission",
     "Role",
     "ReturnAuthorization",
