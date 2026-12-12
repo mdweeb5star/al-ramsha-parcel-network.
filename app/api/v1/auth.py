@@ -1,6 +1,7 @@
 from datetime import UTC, datetime, timedelta
 from hashlib import sha256
 import logging
+import re
 from secrets import token_urlsafe
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -14,6 +15,7 @@ from app.core.security import create_access_token, hash_password, verify_passwor
 from app.core.workspaces import workspaces_for_roles
 from app.db.session import get_db
 from app.models.identity import PasswordResetToken, User
+from app.models.network import DriverProfile
 from app.schemas.auth import (
     PasswordResetConfirm,
     PasswordResetRequest,
@@ -21,15 +23,62 @@ from app.schemas.auth import (
     TokenRead,
     UserRead,
 )
-from app.services.password_reset import send_password_reset_email
+from app.services.password_reset import send_password_reset_email, send_password_reset_sms
 
 router = APIRouter(prefix="/auth", tags=["authentication"])
 logger = logging.getLogger(__name__)
 
 
-@router.post("/token", response_model=TokenRead)
+def _normalize_phone_number(value: str) -> str | None:
+    """Normalize a phone number to E.164; unprefixed local numbers use Libya's +218 code."""
+    raw = value.strip()
+    digits = re.sub(r"\D", "", raw)
+    has_international_prefix = raw.startswith("+") or digits.startswith("00")
+    if digits.startswith("00"):
+        digits = digits[2:]
+    elif digits.startswith("0"):
+        digits = "218" + digits[1:]
+    elif not has_international_prefix and not digits.startswith("218") and len(digits) <= 10:
+        digits = "218" + digits
+    if not 8 <= len(digits) <= 15:
+        return None
+    return "+" + digits
+
+
+def _find_driver_by_phone(db: Session, phone_number: str) -> User | None:
+    normalized = _normalize_phone_number(phone_number)
+    if normalized is None:
+        return None
+    digits = normalized[1:]
+    local = "0" + digits[3:] if digits.startswith("218") else digits
+    candidates = {digits, local, "00" + digits}
+    stored_digits = func.trim(DriverProfile.phone_number)
+    for character in ("+", " ", "-", "(", ")", "."):
+        stored_digits = func.replace(stored_digits, character, "")
+    matches = list(
+        db.scalars(
+            select(User)
+            .join(DriverProfile, DriverProfile.user_id == User.id)
+            .where(
+                stored_digits.in_(candidates),
+                DriverProfile.status == "active",
+            )
+            .limit(2)
+        )
+    )
+    return matches[0] if len(matches) == 1 else None
+
+
+@router.post(
+    "/token",
+    response_model=TokenRead,
+    summary="Sign in with email or an active driver's phone number",
+)
 def issue_token(form: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(get_db)):
-    user = db.scalar(select(User).where(User.email == form.username.lower()))
+    if "@" in form.username:
+        user = db.scalar(select(User).where(func.lower(User.email) == form.username.strip().lower()))
+    else:
+        user = _find_driver_by_phone(db, form.username)
     if user is None or not user.is_active or not verify_password(form.password, user.password_hash):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -41,16 +90,31 @@ def issue_token(form: OAuth2PasswordRequestForm = Depends(), db: Session = Depen
     )
 
 
-@router.post("/password-reset/request", response_model=PasswordResetRequestRead)
+@router.post(
+    "/password-reset/request",
+    response_model=PasswordResetRequestRead,
+    summary="Request a reset link by email or SMS",
+)
 def request_password_reset(payload: PasswordResetRequest, db: Session = Depends(get_db)):
     settings = get_settings()
-    if not settings.password_reset_email_configured:
+    identifier = payload.contact_identifier
+    is_email = "@" in identifier
+    normalized_phone = None if is_email else _normalize_phone_number(identifier)
+    if not is_email and normalized_phone is None:
+        raise HTTPException(status_code=422, detail="valid_phone_required")
+    if is_email and not settings.password_reset_email_configured:
         raise HTTPException(status_code=503, detail="password_reset_unavailable")
+    if not is_email and not settings.password_reset_sms_configured:
+        raise HTTPException(status_code=503, detail="password_reset_sms_unavailable")
 
-    email = payload.email.strip().lower()
-    user = db.scalar(
-        select(User).where(func.lower(User.email) == email).with_for_update()
-    )
+    if is_email:
+        user = db.scalar(
+            select(User)
+            .where(func.lower(User.email) == identifier.lower())
+            .with_for_update()
+        )
+    else:
+        user = _find_driver_by_phone(db, normalized_phone or "")
     if user is None or not user.is_active:
         return PasswordResetRequestRead()
 
@@ -84,9 +148,14 @@ def request_password_reset(payload: PasswordResetRequest, db: Session = Depends(
     db.commit()
 
     try:
-        send_password_reset_email(settings, user.email, raw_token)
+        if is_email:
+            send_password_reset_email(settings, user.email, raw_token)
+        else:
+            assert normalized_phone is not None
+            send_password_reset_sms(settings, normalized_phone, raw_token)
     except Exception as exc:
-        logger.warning("Password reset email delivery failed (%s)", type(exc).__name__)
+        channel = "email" if is_email else "sms"
+        logger.warning("Password reset %s delivery failed (%s)", channel, type(exc).__name__)
         token_row.used_at = datetime.now(UTC)
         db.commit()
 

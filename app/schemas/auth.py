@@ -1,6 +1,7 @@
+import re
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 class UserRead(BaseModel):
@@ -20,11 +21,22 @@ class TokenRead(BaseModel):
 
 
 class PasswordResetRequest(BaseModel):
-    email: str = Field(
-        min_length=6,
-        max_length=320,
-        pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$",
-    )
+    identifier: str | None = Field(default=None, min_length=3, max_length=320)
+    # Keep the original email-only field compatible with existing clients.
+    email: str | None = Field(default=None, min_length=6, max_length=320)
+
+    @model_validator(mode="after")
+    def exactly_one_contact_identifier(self):
+        values = [value.strip() for value in (self.identifier, self.email) if value and value.strip()]
+        if len(values) != 1:
+            raise ValueError("provide exactly one email address or phone number")
+        if "@" in values[0] and not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", values[0]):
+            raise ValueError("provide a valid email address")
+        return self
+
+    @property
+    def contact_identifier(self) -> str:
+        return (self.identifier or self.email or "").strip()
 
 
 class PasswordResetConfirm(BaseModel):
@@ -33,4 +45,6 @@ class PasswordResetConfirm(BaseModel):
 
 
 class PasswordResetRequestRead(BaseModel):
-    message: str = "If an account exists for that address, a password reset link will be sent."
+    message: str = (
+        "If an account exists for that email or phone number, a password reset message will be sent."
+    )

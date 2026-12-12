@@ -188,16 +188,16 @@ async function publicApiPost<T>(path: string, body: unknown): Promise<T> {
   return (await response.json()) as T;
 }
 
-export function requestPasswordReset(email: string): Promise<{ message: string }> {
-  return publicApiPost("/auth/password-reset/request", { email });
+export function requestPasswordReset(identifier: string): Promise<{ message: string }> {
+  return publicApiPost("/auth/password-reset/request", { identifier });
 }
 
 export function resetPassword(token: string, newPassword: string): Promise<{ message: string }> {
   return publicApiPost("/auth/password-reset/confirm", { token, new_password: newPassword });
 }
 
-export async function signIn(email: string, password: string): Promise<string> {
-  const body = new URLSearchParams({ username: email, password });
+export async function signIn(identifier: string, password: string): Promise<string> {
+  const body = new URLSearchParams({ username: identifier, password });
   const response = await fetch(`${apiBase}/auth/token`, {
     method: "POST",
     headers: { Accept: "application/json", "Content-Type": "application/x-www-form-urlencoded" },

@@ -36,6 +36,8 @@ Set-Location .\client\unified
 
 Open the Vite URL printed by the command (normally `http://localhost:5173`). The development server proxies `/api/v1` to `http://127.0.0.1:8000`. Sign in with an existing API account; `/auth/me` supplies the authorized workspaces. The client includes Driver, Operations, Warehouse, Merchant, Customer, Support, and Finance screens. The finance screen is an initial setup surface; use `/docs` for API workflows that do not have a client flow yet. The Customer screen uses public tracking, which returns statuses and times without personal details. The shared client now builds for Android through Capacitor. The legacy native driver app remains a migration reference; the unified web driver/warehouse workflows still need offline sync and full device acceptance.
 
+Login accepts an email for any active user, or a phone number for a driver with an active driver profile. Phone matching normalizes Libya local numbers beginning with `0` to `+218` and accepts international numbers. A phone number must resolve to exactly one active driver. Password reset accepts the registered email or the driver phone; it returns a generic confirmation either way. Email reset uses `BREVO_API_KEY`; SMS reset requires the separately scoped `BREVO_SMS_API_KEY`, a configured Brevo transactional SMS sender in `BREVO_SMS_SENDER`, SMS service access/credits, and the driver’s correct reachable phone number. Keep both provider keys in Render secrets. Phone reset stays unavailable until all SMS settings are present.
+
 ### Unified Android target
 
 From `client\unified` in PowerShell, set the API URL and build/sync the shared app bundle:

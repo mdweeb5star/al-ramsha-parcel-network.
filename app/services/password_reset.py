@@ -53,3 +53,37 @@ def send_password_reset_email(settings: Settings, recipient: str, token: str) ->
     with urlopen(request, timeout=10) as response:
         if not 200 <= response.status < 300:
             raise RuntimeError("password_reset_email_delivery_failed")
+
+
+def send_password_reset_sms(settings: Settings, recipient: str, token: str) -> None:
+    if not settings.password_reset_sms_configured:
+        raise RuntimeError("password_reset_sms_not_configured")
+
+    assert settings.brevo_sms_api_key is not None
+    assert settings.brevo_sms_sender is not None
+    assert settings.password_reset_base_url is not None
+    reset_url = (
+        settings.password_reset_base_url.rstrip("/")
+        + "/#password-reset="
+        + quote(token, safe="")
+    )
+    content = f"Al-Ramsha reset: {reset_url}"
+    payload = {
+        "sender": settings.brevo_sms_sender,
+        "recipient": recipient,
+        "content": content,
+        "type": "transactional",
+    }
+    request = Request(
+        "https://api.brevo.com/v3/transactionalSMS/send",
+        data=json.dumps(payload).encode("utf-8"),
+        headers={
+            "accept": "application/json",
+            "api-key": settings.brevo_sms_api_key.get_secret_value(),
+            "content-type": "application/json",
+        },
+        method="POST",
+    )
+    with urlopen(request, timeout=10) as response:
+        if not 200 <= response.status < 300:
+            raise RuntimeError("password_reset_sms_delivery_failed")

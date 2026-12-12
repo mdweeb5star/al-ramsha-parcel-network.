@@ -39,6 +39,10 @@ services:
         value: "19:00"
       - key: BREVO_API_KEY
         sync: false
+      - key: BREVO_SMS_API_KEY
+        sync: false
+      - key: BREVO_SMS_SENDER
+        sync: false
       - key: PASSWORD_RESET_FROM_EMAIL
         sync: false
       - key: PASSWORD_RESET_FROM_NAME

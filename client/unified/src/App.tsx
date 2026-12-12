@@ -11,14 +11,15 @@ const copy = {
     subtitle: "Parcel Network",
     signIn: "Sign in",
     email: "Email address",
+    loginIdentifier: "Email or phone number",
     password: "Password",
     forgotPassword: "Forgot password?",
     backToSignIn: "Back to sign in",
     resetRequestTitle: "Reset your password",
-    resetRequestHelp: "Enter the email registered to your account. If it exists, we’ll send a one-time reset link.",
+    resetRequestHelp: "Enter your registered email, or the phone number on your driver account. We’ll send a one-time reset link by email or SMS.",
     sendResetLink: "Send reset link",
     sendingResetLink: "Sending…",
-    resetRequested: "If an account exists for that address, a reset link will be sent.",
+    resetRequested: "If an account exists for that email or phone number, a reset message will be sent.",
     resetUnavailable: "Self-service password reset is not available yet. Please try again later.",
     resetRequestFailed: "Could not request a reset link. Check your connection and try again.",
     newPasswordTitle: "Choose a new password",
@@ -42,7 +43,7 @@ const copy = {
     unavailable: "This workspace has not been added to this build yet.",
     signOut: "Sign out",
     back: "Workspaces",
-    invalidCredentials: "The email or password is incorrect.",
+    invalidCredentials: "The email/phone number or password is incorrect.",
     requestFailed: "Could not connect to Al-Ramsha. Check the API address and try again.",
     selectRole: "No workspace is assigned to this account. Contact an administrator.",
   },
@@ -51,14 +52,15 @@ const copy = {
     subtitle: "شبكة الطرود",
     signIn: "تسجيل الدخول",
     email: "البريد الإلكتروني",
+    loginIdentifier: "البريد الإلكتروني أو رقم الهاتف",
     password: "كلمة المرور",
     forgotPassword: "نسيت كلمة المرور؟",
     backToSignIn: "العودة إلى تسجيل الدخول",
     resetRequestTitle: "إعادة تعيين كلمة المرور",
-    resetRequestHelp: "أدخل البريد الإلكتروني المسجل في حسابك. إذا كان مسجلاً، سنرسل رابط إعادة تعيين لمرة واحدة.",
+    resetRequestHelp: "أدخل البريد الإلكتروني المسجل أو رقم الهاتف المرتبط بحساب السائق. سنرسل رابطاً لمرة واحدة عبر البريد أو رسالة نصية.",
     sendResetLink: "إرسال رابط إعادة التعيين",
     sendingResetLink: "جارٍ الإرسال…",
-    resetRequested: "إذا كان هناك حساب بهذا البريد، فسيتم إرسال رابط إعادة التعيين.",
+    resetRequested: "إذا كان هناك حساب بهذا البريد أو الرقم، فستُرسل رسالة إعادة التعيين.",
     resetUnavailable: "إعادة تعيين كلمة المرور ذاتياً غير متاحة حالياً. حاول لاحقاً.",
     resetRequestFailed: "تعذر طلب رابط إعادة التعيين. تحقق من الاتصال ثم أعد المحاولة.",
     newPasswordTitle: "اختر كلمة مرور جديدة",
@@ -82,7 +84,7 @@ const copy = {
     unavailable: "مساحة العمل هذه غير متاحة في هذا الإصدار بعد.",
     signOut: "تسجيل الخروج",
     back: "مساحات العمل",
-    invalidCredentials: "البريد الإلكتروني أو كلمة المرور غير صحيحة.",
+    invalidCredentials: "البريد الإلكتروني أو رقم الهاتف أو كلمة المرور غير صحيحة.",
     requestFailed: "تعذر الاتصال بالرمشة. تحقق من عنوان API ثم أعد المحاولة.",
     selectRole: "لا توجد مساحة عمل مرتبطة بهذا الحساب. تواصل مع المسؤول.",
   },
@@ -208,7 +210,7 @@ function LoginPage({
   onSubmit: (email: string, password: string) => Promise<void>;
 }) {
   const t = copy[language];
-  const [email, setEmail] = useState("");
+  const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -228,7 +230,7 @@ function LoginPage({
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    await onSubmit(email.trim(), password);
+    await onSubmit(identifier.trim(), password);
   }
 
   async function handleResetRequest(event: FormEvent<HTMLFormElement>) {
@@ -237,11 +239,15 @@ function LoginPage({
     setResetError(null);
     setResetNotice(null);
     try {
-      await requestPasswordReset(email.trim());
+      await requestPasswordReset(identifier.trim());
       setResetNotice(t.resetRequested);
     } catch (cause) {
       const message = cause instanceof Error ? cause.message : "request_failed";
-      setResetError(message === "password_reset_unavailable" ? t.resetUnavailable : t.resetRequestFailed);
+      setResetError(
+        message === "password_reset_unavailable" || message === "password_reset_sms_unavailable"
+          ? t.resetUnavailable
+          : t.resetRequestFailed,
+      );
     } finally {
       setResetBusy(false);
     }
@@ -303,8 +309,8 @@ function LoginPage({
           <h2>{screen === "login" ? t.signIn : screen === "request" ? t.resetRequestTitle : t.newPasswordTitle}</h2>
           {screen === "login" && <form onSubmit={handleSubmit}>
             <label>
-              <span>{t.email}</span>
-              <input type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} />
+              <span>{t.loginIdentifier}</span>
+              <input type="text" autoComplete="username" required value={identifier} onChange={(e) => setIdentifier(e.target.value)} />
             </label>
             <label>
               <span>{t.password}</span>
@@ -321,8 +327,8 @@ function LoginPage({
           {screen === "request" && <form onSubmit={(event) => void handleResetRequest(event)}>
             <p className="helper-copy">{t.resetRequestHelp}</p>
             <label>
-              <span>{t.email}</span>
-              <input type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+              <span>{t.loginIdentifier}</span>
+              <input type="text" autoComplete="username" required value={identifier} onChange={(e) => setIdentifier(e.target.value)} />
             </label>
             {resetError && <p className="form-error" role="alert">{resetError}</p>}
             {resetNotice && <p className="success-message" role="status">{resetNotice}</p>}

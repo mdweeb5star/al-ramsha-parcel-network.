@@ -27,6 +27,8 @@ class Settings(BaseSettings):
     support_coverage_start: str = "09:00"
     support_coverage_end: str = "19:00"
     brevo_api_key: SecretStr | None = None
+    brevo_sms_api_key: SecretStr | None = None
+    brevo_sms_sender: str | None = None
     password_reset_from_email: str | None = None
     password_reset_from_name: str = "Al-Ramsha"
     password_reset_base_url: str | None = None
@@ -117,6 +119,12 @@ class Settings(BaseSettings):
             or any(char.isspace() for char in self.password_reset_from_email)
         ):
             raise ValueError("PASSWORD_RESET_FROM_EMAIL must be a valid email address")
+        if self.brevo_sms_sender and (
+            len(self.brevo_sms_sender) > 15
+            or not self.brevo_sms_sender.isascii()
+            or not self.brevo_sms_sender.isalnum()
+        ):
+            raise ValueError("BREVO_SMS_SENDER must be 1-15 ASCII letters or digits")
         return self
 
     @property
@@ -129,6 +137,15 @@ class Settings(BaseSettings):
             self.brevo_api_key
             and self.brevo_api_key.get_secret_value().strip()
             and self.password_reset_from_email
+            and self.password_reset_base_url
+        )
+
+    @property
+    def password_reset_sms_configured(self) -> bool:
+        return bool(
+            self.brevo_sms_api_key
+            and self.brevo_sms_api_key.get_secret_value().strip()
+            and self.brevo_sms_sender
             and self.password_reset_base_url
         )
 
