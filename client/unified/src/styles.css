@@ -33,6 +33,7 @@ button:disabled { opacity: .58; cursor: wait; }
 .login-form-wrap { width: min(100%, 440px); margin: auto; padding: 40px 0; }
 .login-form-wrap h2 { margin: 10px 0 32px; color: var(--green); font-size: 34px; letter-spacing: -.035em; }
 .login-form-wrap form { display: grid; gap: 20px; }
+.login-reset-link { display: inline-block; margin-top: 18px; text-decoration: none; }
 .login-form-wrap label { display: grid; gap: 8px; color: #42524c; font-size: 13px; font-weight: 600; }
 .login-form-wrap input { width: 100%; height: 50px; padding: 0 14px; border: 1px solid #d7dfd8; border-radius: 10px; outline: 0; color: #172b27; background: white; }
 .login-form-wrap input:focus { border-color: var(--green-2); box-shadow: 0 0 0 3px #20594f1a; }

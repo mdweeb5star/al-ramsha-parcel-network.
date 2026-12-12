@@ -12,6 +12,7 @@ const copy = {
     signIn: "Sign in",
     email: "Email address",
     password: "Password",
+    forgotPassword: "Forgot password? Contact the manager",
     continue: "Continue",
     signingIn: "Signing in…",
     chooseWorkspace: "Choose a workspace",
@@ -35,6 +36,7 @@ const copy = {
     signIn: "تسجيل الدخول",
     email: "البريد الإلكتروني",
     password: "كلمة المرور",
+    forgotPassword: "نسيت كلمة المرور؟ تواصل مع المدير",
     continue: "متابعة",
     signingIn: "جارٍ تسجيل الدخول…",
     chooseWorkspace: "اختر مساحة العمل",
@@ -210,6 +212,12 @@ function LoginPage({
               {!busy && <span aria-hidden="true">→</span>}
             </button>
           </form>
+          <a
+            className="text-button login-reset-link"
+            href="mailto:mdweeb5star@gmail.com?subject=Al-Ramsha%20password%20reset%20request"
+          >
+            {t.forgotPassword}
+          </a>
         </div>
         <footer className="login-footer">© Al-Ramsha Parcel Network</footer>
       </section>
