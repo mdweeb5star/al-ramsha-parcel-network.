@@ -120,11 +120,11 @@ class Settings(BaseSettings):
         ):
             raise ValueError("PASSWORD_RESET_FROM_EMAIL must be a valid email address")
         if self.brevo_sms_sender and (
-            len(self.brevo_sms_sender) > 15
+            len(self.brevo_sms_sender) > 11
             or not self.brevo_sms_sender.isascii()
             or not self.brevo_sms_sender.isalnum()
         ):
-            raise ValueError("BREVO_SMS_SENDER must be 1-15 ASCII letters or digits")
+            raise ValueError("BREVO_SMS_SENDER must be 1-11 ASCII letters or digits")
         return self
 
     @property
