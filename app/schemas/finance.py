@@ -192,6 +192,37 @@ class TrialBalanceRead(BaseModel):
     totals_by_currency: dict[str, dict[str, int]]
 
 
+class GeneralLedgerEntryRead(BaseModel):
+    journal_id: UUID
+    journal_line_id: UUID
+    posted_at: datetime
+    reference_type: str
+    reference_id: str | None
+    description: str
+    currency: str
+    side: Literal["debit", "credit"]
+    amount_minor: int
+    running_net_debit_minor: int
+
+
+class GeneralLedgerRead(BaseModel):
+    account_id: UUID
+    account_code: str
+    account_name: str
+    account_type: str
+    currency: str
+    period_start: date | None
+    period_end: date | None
+    opening_net_debit_minor: int
+    period_debits_minor: int
+    period_credits_minor: int
+    closing_net_debit_minor: int
+    offset: int
+    limit: int
+    total: int
+    entries: list[GeneralLedgerEntryRead]
+
+
 class SubscriptionPlanCreate(BaseModel):
     code: str = Field(min_length=2, max_length=40, pattern=r"^[A-Z0-9_.-]+$")
     name: str = Field(min_length=1, max_length=120)

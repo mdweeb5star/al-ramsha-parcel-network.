@@ -2,7 +2,7 @@ from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 
@@ -40,6 +40,8 @@ from app.schemas.finance import (
     FinancialVoucherCreate,
     FinancialVoucherPay,
     FinancialVoucherRead,
+    GeneralLedgerEntryRead,
+    GeneralLedgerRead,
     HomeDeliveryPaymentRead,
     JournalCreate,
     JournalReversalApprove,
@@ -146,6 +148,143 @@ def trial_balance(
         period_end=period_end,
         lines=lines,
         totals_by_currency=totals,
+    )
+
+
+@router.get("/reports/general-ledger", response_model=GeneralLedgerRead)
+def general_ledger(
+    account_id: UUID,
+    period_start: date | None = None,
+    period_end: date | None = None,
+    offset: int = Query(default=0, ge=0, le=50000),
+    limit: int = Query(default=50, ge=1, le=100),
+    db: Session = Depends(get_db),
+    _user: User = Depends(require_permission("finance.read")),
+):
+    if period_start and period_end and period_start > period_end:
+        raise HTTPException(422, "invalid_report_period")
+    account = db.get(FinancialAccount, account_id)
+    if account is None:
+        raise HTTPException(404, "financial_account_not_found")
+
+    filters = [FinancialJournalLine.account_id == account_id]
+    if period_start:
+        start_at = datetime.combine(period_start, datetime.min.time(), UTC)
+        filters.append(FinancialJournal.posted_at >= start_at)
+    if period_end:
+        end_before = datetime.combine(period_end + timedelta(days=1), datetime.min.time(), UTC)
+        filters.append(FinancialJournal.posted_at < end_before)
+
+    opening_net = 0
+    if period_start:
+        opening_signed = case(
+            (FinancialJournalLine.side == "debit", FinancialJournalLine.amount_minor),
+            else_=-FinancialJournalLine.amount_minor,
+        )
+        opening_net = int(
+            db.scalar(
+                select(func.coalesce(func.sum(opening_signed), 0))
+                .select_from(FinancialJournalLine)
+                .join(FinancialJournal, FinancialJournal.id == FinancialJournalLine.journal_id)
+                .where(
+                    FinancialJournalLine.account_id == account_id,
+                    FinancialJournal.posted_at < start_at,
+                )
+            )
+            or 0
+        )
+
+    debit_total = func.coalesce(
+        func.sum(
+            case(
+                (FinancialJournalLine.side == "debit", FinancialJournalLine.amount_minor),
+                else_=0,
+            )
+        ),
+        0,
+    )
+    credit_total = func.coalesce(
+        func.sum(
+            case(
+                (FinancialJournalLine.side == "credit", FinancialJournalLine.amount_minor),
+                else_=0,
+            )
+        ),
+        0,
+    )
+    totals = db.execute(
+        select(debit_total.label("debits"), credit_total.label("credits"))
+        .select_from(FinancialJournalLine)
+        .join(FinancialJournal, FinancialJournal.id == FinancialJournalLine.journal_id)
+        .where(*filters)
+    ).one()
+    period_debits = int(totals.debits)
+    period_credits = int(totals.credits)
+    total = int(
+        db.scalar(
+            select(func.count())
+            .select_from(FinancialJournalLine)
+            .join(FinancialJournal, FinancialJournal.id == FinancialJournalLine.journal_id)
+            .where(*filters)
+        )
+        or 0
+    )
+
+    signed_minor = case(
+        (FinancialJournalLine.side == "debit", FinancialJournalLine.amount_minor),
+        else_=-FinancialJournalLine.amount_minor,
+    )
+    running_minor = func.sum(signed_minor).over(
+        order_by=(FinancialJournal.posted_at, FinancialJournal.id, FinancialJournalLine.id)
+    )
+    entry_query = (
+        select(
+            FinancialJournal.id.label("journal_id"),
+            FinancialJournalLine.id.label("journal_line_id"),
+            FinancialJournal.posted_at,
+            FinancialJournal.reference_type,
+            FinancialJournal.reference_id,
+            FinancialJournal.description,
+            FinancialJournal.currency,
+            FinancialJournalLine.side,
+            FinancialJournalLine.amount_minor,
+            running_minor.label("period_running_net"),
+        )
+        .join(FinancialJournalLine, FinancialJournalLine.journal_id == FinancialJournal.id)
+        .where(*filters)
+        .subquery()
+    )
+    page = db.execute(
+        select(entry_query)
+        .order_by(entry_query.c.posted_at, entry_query.c.journal_id, entry_query.c.journal_line_id)
+        .offset(offset)
+        .limit(limit)
+    )
+    entries = [
+        GeneralLedgerEntryRead(
+            **{
+                **dict(row._mapping),
+                "running_net_debit_minor": opening_net + int(row.period_running_net),
+            }
+        )
+        for row in page
+    ]
+    return GeneralLedgerRead(
+        account_id=account.id,
+        account_code=account.code,
+        account_name=account.name,
+        account_type=account.account_type,
+        currency=account.currency,
+        period_start=period_start,
+        period_end=period_end,
+        opening_net_debit_minor=opening_net,
+        period_debits_minor=period_debits,
+        period_credits_minor=period_credits,
+        closing_net_debit_minor=opening_net + period_debits - period_credits,
+        offset=offset,
+        limit=limit,
+        total=total,
+        entries=entries,
     )
 
 
