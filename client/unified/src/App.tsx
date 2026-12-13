@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { changePassword, readIdentity, requestPasswordReset, resetPassword, signIn, type Identity } from "./api";
+import { changePassword, publicApiRequest, readIdentity, requestPasswordReset, resetPassword, signIn, type Identity } from "./api";
 import { DriverWorkspace } from "./features/driver/DriverWorkspace";
 import { OtherWorkspace } from "./features/workspaces/OtherWorkspaces";
 
@@ -10,6 +10,13 @@ const copy = {
     brand: "Al-Ramsha",
     subtitle: "Parcel Network",
     signIn: "Sign in",
+    trackParcel: "Track a parcel",
+    trackingNumber: "Tracking number",
+    findParcel: "Track parcel",
+    backToLogin: "Back to sign in",
+    trackingNotFound: "No parcel was found for that tracking number.",
+    currentStatus: "Current status",
+    statusHistory: "Status history",
     email: "Email address",
     loginIdentifier: "Email or phone number",
     password: "Password",
@@ -56,6 +63,13 @@ const copy = {
     brand: "الرمشة",
     subtitle: "شبكة الطرود",
     signIn: "تسجيل الدخول",
+    trackParcel: "تتبع طرد",
+    trackingNumber: "رقم التتبع",
+    findParcel: "تتبع الطرد",
+    backToLogin: "العودة إلى تسجيل الدخول",
+    trackingNotFound: "لم يُعثر على طرد بهذا الرقم.",
+    currentStatus: "الحالة الحالية",
+    statusHistory: "سجل الحالات",
     email: "البريد الإلكتروني",
     loginIdentifier: "البريد الإلكتروني أو رقم الهاتف",
     password: "كلمة المرور",
@@ -247,7 +261,10 @@ function LoginPage({
   const [resetToken, setResetToken] = useState(() => {
     return new URLSearchParams(window.location.hash.slice(1)).get("password-reset") ?? "";
   });
-  const [screen, setScreen] = useState<"login" | "request" | "reset">(() => resetToken ? "reset" : "login");
+  const [screen, setScreen] = useState<"login" | "request" | "reset" | "tracking">(() => resetToken ? "reset" : window.location.hash === "#track" ? "tracking" : "login");
+  const [trackingNumber, setTrackingNumber] = useState("");
+  const [tracking, setTracking] = useState<{ tracking_number: string; current_status: string; events: { status: string; recorded_at: string }[] } | null>(null);
+  const [trackingError, setTrackingError] = useState<string | null>(null);
   const [resetBusy, setResetBusy] = useState(false);
   const [resetError, setResetError] = useState<string | null>(null);
   const [resetNotice, setResetNotice] = useState<string | null>(null);
@@ -311,6 +328,27 @@ function LoginPage({
     }
   }
 
+  async function handleTracking(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const value = trackingNumber.trim();
+    setTracking(null);
+    setTrackingError(null);
+    try {
+      setTracking(await publicApiRequest<{ tracking_number: string; current_status: string; events: { status: string; recorded_at: string }[] }>(`/public/tracking/${encodeURIComponent(value)}`));
+      window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}#track`);
+    } catch (cause) {
+      const message = cause instanceof Error ? cause.message : "request_failed";
+      setTrackingError(message === "tracking_number_not_found" ? t.trackingNotFound : t.requestFailed);
+    }
+  }
+
+  function openTracking() {
+    setTracking(null);
+    setTrackingError(null);
+    setScreen("tracking");
+    window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}#track`);
+  }
+
   function openResetRequest() {
     setResetError(null);
     setResetNotice(null);
@@ -322,6 +360,7 @@ function LoginPage({
     setResetNotice(null);
     setResetToken("");
     setScreen("login");
+    window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}`);
   }
 
   return (
@@ -336,7 +375,7 @@ function LoginPage({
         <div className="login-topline"><LanguageToggle language={language} setLanguage={setLanguage} /></div>
         <div className="login-form-wrap">
           <p className="eyebrow">{t.brand}</p>
-          <h2>{screen === "login" ? t.signIn : screen === "request" ? t.resetRequestTitle : t.newPasswordTitle}</h2>
+          <h2>{screen === "login" ? t.signIn : screen === "request" ? t.resetRequestTitle : screen === "reset" ? t.newPasswordTitle : t.trackParcel}</h2>
           {screen === "login" && <form onSubmit={handleSubmit}>
             <label>
               <span>{t.loginIdentifier}</span>
@@ -354,6 +393,7 @@ function LoginPage({
               {!busy && <span aria-hidden="true">→</span>}
             </button>
             <button className="text-button login-reset-link" type="button" onClick={openResetRequest}>{t.forgotPassword}</button>
+            <button className="text-button login-reset-link" type="button" onClick={openTracking}>{t.trackParcel}</button>
           </form>}
           {screen === "request" && <form onSubmit={(event) => void handleResetRequest(event)}>
             <p className="helper-copy">{t.resetRequestHelp}</p>
@@ -383,6 +423,19 @@ function LoginPage({
             </button>
             <button className="text-button login-reset-link" type="button" onClick={backToLogin}>{t.backToSignIn}</button>
           </form>}
+          {screen === "tracking" && <>
+            <form onSubmit={(event) => void handleTracking(event)}>
+              <label><span>{t.trackingNumber}</span><input type="text" autoComplete="off" required value={trackingNumber} onChange={(event) => setTrackingNumber(event.target.value)} /></label>
+              {trackingError && <p className="form-error" role="alert">{trackingError}</p>}
+              <button className="primary-button" type="submit">{t.findParcel}</button>
+            </form>
+            {tracking && <section className="public-tracking-result" aria-live="polite">
+              <h3>{t.currentStatus}: {tracking.current_status.replaceAll("_", " ")}</h3>
+              <h4>{t.statusHistory}</h4>
+              <ol>{tracking.events.map((item, index) => <li key={`${item.recorded_at}-${index}`}><strong>{item.status.replaceAll("_", " ")}</strong><time dateTime={item.recorded_at}>{new Date(item.recorded_at).toLocaleString(language === "ar" ? "ar" : "en")}</time></li>)}</ol>
+            </section>}
+            <button className="text-button login-reset-link" type="button" onClick={backToLogin}>{t.backToLogin}</button>
+          </>}
         </div>
         <footer className="login-footer">© Al-Ramsha Parcel Network</footer>
       </section>

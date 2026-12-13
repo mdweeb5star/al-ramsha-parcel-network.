@@ -282,3 +282,57 @@ def test_parcel_rejects_invalid_transition_and_out_of_scope_access(client, db_se
     assert out_of_scope.status_code == 404
     history_denied = client.get(f"/api/v1/parcels/{parcel.id}/events", headers=headers)
     assert history_denied.status_code == 403
+
+
+def test_public_tracking_is_available_without_login_and_excludes_private_fields(client, db_session):
+    from uuid import uuid4
+
+    from app.models import Customer, Parcel, ParcelEvent
+
+    actor = User(
+        email="tracking-operator@example.test",
+        full_name="Tracking Operator",
+        password_hash=hash_password("correct-password"),
+    )
+    sender = Customer(name="Private Sender", phone="0910000000", address_text="Private address")
+    recipient = Customer(name="Private Recipient", email="private@example.test")
+    origin = Station(code="TRACK-O", name="Tracking Origin")
+    destination = Station(code="TRACK-D", name="Tracking Destination")
+    db_session.add_all([actor, sender, recipient, origin, destination])
+    db_session.flush()
+    parcel = Parcel(
+        tracking_number="PUBLIC-TRACK-TEST",
+        sender_id=sender.id,
+        recipient_id=recipient.id,
+        origin_station_id=origin.id,
+        destination_station_id=destination.id,
+        status="in_transit",
+    )
+    db_session.add(parcel)
+    db_session.flush()
+    db_session.add(
+        ParcelEvent(
+            client_event_id=uuid4(),
+            parcel_id=parcel.id,
+            actor_id=actor.id,
+            from_status="sorted",
+            to_status="in_transit",
+            reason="Confidential operational note",
+        )
+    )
+    db_session.commit()
+
+    response = client.get("/api/v1/public/tracking/PUBLIC-TRACK-TEST")
+    assert response.status_code == 200
+    assert response.json()["current_status"] == "in_transit"
+    assert response.json()["events"][0]["status"] == "in_transit"
+    serialized = response.text
+    assert "Private Sender" not in serialized
+    assert "Private Recipient" not in serialized
+    assert "0910000000" not in serialized
+    assert "private@example.test" not in serialized
+    assert "Private address" not in serialized
+    assert "Confidential operational note" not in serialized
+
+    missing = client.get("/api/v1/public/tracking/UNKNOWN-PUBLIC-TRACK-TEST")
+    assert missing.status_code == 404

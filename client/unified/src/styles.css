@@ -34,6 +34,13 @@ button:disabled { opacity: .58; cursor: wait; }
 .login-form-wrap h2 { margin: 10px 0 32px; color: var(--green); font-size: 34px; letter-spacing: -.035em; }
 .login-form-wrap form { display: grid; gap: 20px; }
 .login-reset-link { display: inline-block; justify-self: start; margin-top: 18px; padding: 0; text-align: start; text-decoration: none; }
+.public-tracking-result { margin-top: 24px; padding: 18px; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
+.public-tracking-result h3 { margin: 0 0 18px; color: var(--green); }
+.public-tracking-result ol { display: grid; gap: 12px; margin: 0; padding-inline-start: 24px; }
+.public-tracking-result li { padding-inline-start: 6px; color: #52645c; }
+.public-tracking-result li strong, .public-tracking-result li time { display: block; }
+.public-tracking-result li strong { color: #263f36; text-transform: capitalize; }
+.public-tracking-result li time { margin-top: 4px; font-size: 12px; }
 .login-form-wrap label { display: grid; gap: 8px; color: #42524c; font-size: 13px; font-weight: 600; }
 .login-form-wrap input { width: 100%; height: 50px; padding: 0 14px; border: 1px solid #d7dfd8; border-radius: 10px; outline: 0; color: #172b27; background: white; }
 .login-form-wrap input:focus { border-color: var(--green-2); box-shadow: 0 0 0 3px #20594f1a; }
