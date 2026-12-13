@@ -138,6 +138,13 @@ export interface StationSessionScanResult {
   parcel_version: number;
 }
 
+export interface StationSessionEligibleParcelPage {
+  items: { tracking_number: string; version: number }[];
+  total: number;
+  offset: number;
+  limit: number;
+}
+
 const apiBase = (import.meta.env.VITE_API_BASE_URL || "/api/v1").replace(/\/$/, "");
 
 export class ApiError extends Error {
@@ -310,10 +317,28 @@ export function readStationSession(token: string, sessionId: string): Promise<St
   return apiRequest<StationSession>(`/station-sessions/${encodeURIComponent(sessionId)}`, token);
 }
 
+export function readStationSessionEligibleParcels(token: string, sessionId: string, offset: number): Promise<StationSessionEligibleParcelPage> {
+  const query = new URLSearchParams({ offset: String(offset), limit: "100" });
+  return apiRequest<StationSessionEligibleParcelPage>(`/station-sessions/${encodeURIComponent(sessionId)}/eligible-parcels?${query}`, token);
+}
+
 export function scanStationSessionParcel(token: string, sessionId: string, parcel: DriverParcel, clientEventId: string): Promise<StationSessionScanResult> {
   return apiRequest<StationSessionScanResult>(`/station-sessions/${encodeURIComponent(sessionId)}/scans`, token, {
     method: "POST", headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ tracking_number: parcel.tracking_number, expected_version: parcel.version, client_event_id: clientEventId }),
+  });
+}
+
+export function submitStationSessionScan(
+  token: string,
+  sessionId: string,
+  trackingNumber: string,
+  expectedVersion: number,
+  clientEventId: string,
+): Promise<StationSessionScanResult> {
+  return apiRequest<StationSessionScanResult>(`/station-sessions/${encodeURIComponent(sessionId)}/scans`, token, {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ tracking_number: trackingNumber, expected_version: expectedVersion, client_event_id: clientEventId }),
   });
 }
 

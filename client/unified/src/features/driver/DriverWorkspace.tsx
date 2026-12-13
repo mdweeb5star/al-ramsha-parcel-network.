@@ -12,8 +12,10 @@ import {
   readDeliveryRuns,
   readDriverHome,
   readStationSession,
+  readStationSessionEligibleParcels,
   scanRecipientPickup,
   scanStationSessionParcel,
+  submitStationSessionScan,
   startDriverShift,
   submitDeliveryAttempt,
   type DeliveryRun,
@@ -26,7 +28,20 @@ import {
   type Station,
   type StationSession,
 } from "../../api";
-import { listDriverAttemptActions, removeDriverAttemptAction, saveDriverAttemptAction, synchronizeDriverAttemptActions, type DriverAttemptAction } from "../../offline/outbox";
+import {
+  listDriverAttemptActions,
+  listDriverSessionEligibleParcels,
+  listDriverSessionScanActions,
+  removeDriverAttemptAction,
+  removeDriverSessionScanAction,
+  saveDriverAttemptAction,
+  replaceDriverSessionEligibleParcels,
+  saveDriverSessionScanAction,
+  synchronizeDriverAttemptActions,
+  synchronizeDriverSessionScans,
+  type DriverAttemptAction,
+  type DriverSessionScanAction,
+} from "../../offline/outbox";
 
 type Language = "en" | "ar";
 type AttemptValues = {
@@ -68,6 +83,7 @@ const text = {
     stationSession: "Mobile-station session", noSession: "No active station session is saved on this device.", openSession: "Open session", closeSession: "Close session",
     serviceType: "Station service", serviceDate: "Service date", collection: "Collection", distribution: "Distribution", sessionCode: "Session", sessionOpen: "Open",
     scanParcel: "Scan parcel", scanPickup: "Record recipient QR pickup", pickupQr: "Recipient pickup QR", scanSaved: "Station scan recorded", pickupSaved: "Recipient pickup recorded",
+    cacheEligible: "Prepare parcels for offline scans", cacheBusy: "Preparing…", cacheReady: "Cached eligible parcels", cacheLimit: "Only parcels cached before going offline can be queued. Status and session validity are rechecked by the server when synced.", cachedCount: "cached", offlineQueuedScan: "Station scan queued on this device.", offlineParcelNotCached: "This parcel was not prepared for offline use. Connect and prepare eligible parcels first.", duplicateQueuedScan: "This parcel already has a pending or reviewed scan for this session.", offlinePickupBlocked: "Recipient QR pickup requires an online connection.", pendingSessionScans: "Queued station scans", syncSessionScans: "Sync station scans", reviewedSessionScan: "This scan needs review against the current parcel and session state.", discardSessionScan: "Remove reviewed scan",
     trackingRequired: "Enter or scan the parcel tracking number.", sessionNeedsShift: "Start a driver shift before opening a station session.", sessionClosed: "This station session is closed.",
     shiftActionError: "Could not update the driver shift.", sessionActionError: "Could not update the station session.", parcelScanError: "Could not record the parcel scan.", shiftEndingBlocked: "Close the active station session before ending the shift.",
     intake: "Register parcel", intakeHelp: "Create a parcel from this station. No merchant, COD, or delivery fee is added here.", destination: "Destination station", senderName: "Sender name", senderPhone: "Sender phone", senderAddress: "Sender address", recipientName: "Recipient name", recipientPhone: "Recipient phone", recipientAddress: "Recipient address", itemDescription: "Item description", itemQuantity: "Quantity", handlingNotes: "Handling notes", optionalTracking: "Tracking number (optional)", createLabel: "Register and create label", parcelCreated: "Parcel registered", labelCode: "Label barcode", intakeError: "Could not register this parcel.", intakeNeedsShift: "Start your driver shift before registering a parcel.", noIntakeStations: "No active destination stations are available.",
@@ -95,6 +111,7 @@ const text = {
     stationSession: "جلسة المحطة المتنقلة", noSession: "لا توجد جلسة محطة نشطة محفوظة على هذا الجهاز.", openSession: "فتح جلسة", closeSession: "إغلاق الجلسة",
     serviceType: "خدمة المحطة", serviceDate: "تاريخ الخدمة", collection: "استلام", distribution: "توزيع", sessionCode: "الجلسة", sessionOpen: "مفتوحة",
     scanParcel: "مسح الطرد", scanPickup: "تسجيل رمز استلام المستلم", pickupQr: "رمز QR لاستلام المستلم", scanSaved: "تم تسجيل مسح المحطة", pickupSaved: "تم تسجيل استلام المستلم",
+    cacheEligible: "تهيئة الطرود للمسح دون اتصال", cacheBusy: "جارٍ التهيئة…", cacheReady: "تم حفظ الطرود المؤهلة", cacheLimit: "لا يمكن تسجيل طرد دون اتصال إلا بعد تهيئته مسبقاً. سيتحقق الخادم من الحالة والجلسة عند المزامنة.", cachedCount: "محفوظ", offlineQueuedScan: "حُفظ مسح المحطة على هذا الجهاز.", offlineParcelNotCached: "لم تتم تهيئة هذا الطرد للاستخدام دون اتصال. اتصل بالشبكة وهيّئ الطرود المؤهلة أولاً.", duplicateQueuedScan: "يوجد مسح معلق أو يحتاج للمراجعة لهذا الطرد في الجلسة.", offlinePickupBlocked: "يتطلب استلام رمز QR للمستلم اتصالاً مباشراً.", pendingSessionScans: "مسحات المحطة المحفوظة", syncSessionScans: "مزامنة مسحات المحطة", reviewedSessionScan: "تحتاج هذه المسحة إلى مراجعة حالة الطرد والجلسة الحالية.", discardSessionScan: "حذف المسحة التي تمت مراجعتها",
     trackingRequired: "أدخل أو امسح رقم تتبع الطرد.", sessionNeedsShift: "ابدأ وردية السائق قبل فتح جلسة المحطة.", sessionClosed: "جلسة المحطة مغلقة.",
     shiftActionError: "تعذر تحديث وردية السائق.", sessionActionError: "تعذر تحديث جلسة المحطة.", parcelScanError: "تعذر تسجيل مسح الطرد.", shiftEndingBlocked: "أغلق جلسة المحطة النشطة قبل إنهاء الوردية.",
     intake: "تسجيل طرد", intakeHelp: "أنشئ طرداً من هذه المحطة. لن تتم إضافة تاجر أو تحصيل نقد عند الاستلام أو رسم توصيل هنا.", destination: "محطة الوجهة", senderName: "اسم المرسل", senderPhone: "هاتف المرسل", senderAddress: "عنوان المرسل", recipientName: "اسم المستلم", recipientPhone: "هاتف المستلم", recipientAddress: "عنوان المستلم", itemDescription: "وصف المحتوى", itemQuantity: "الكمية", handlingNotes: "ملاحظات التعامل", optionalTracking: "رقم التتبع (اختياري)", createLabel: "تسجيل وإنشاء ملصق", parcelCreated: "تم تسجيل الطرد", labelCode: "رمز الملصق", intakeError: "تعذر تسجيل الطرد.", intakeNeedsShift: "ابدأ وردية السائق قبل تسجيل طرد.", noIntakeStations: "لا توجد محطات وجهة نشطة متاحة.",
@@ -119,6 +136,9 @@ export function DriverWorkspace({ token, language }: { token: string; language: 
   const [notice, setNotice] = useState("");
   const [actionError, setActionError] = useState("");
   const [driverQueue, setDriverQueue] = useState<DriverAttemptAction[]>([]);
+  const [stationScanQueue, setStationScanQueue] = useState<DriverSessionScanAction[]>([]);
+  const [cachedSessionParcelCount, setCachedSessionParcelCount] = useState(0);
+  const [cachingSessionParcels, setCachingSessionParcels] = useState(false);
   const [online, setOnline] = useState(navigator.onLine);
   const [syncingOffline, setSyncingOffline] = useState(false);
   const pendingEvents = useRef<Record<string, string>>({});
@@ -165,6 +185,17 @@ export function DriverWorkspace({ token, language }: { token: string; language: 
     catch { setActionError(t.offlineStorageUnavailable); }
   }, [t.offlineStorageUnavailable]);
 
+  const refreshStationScanQueue = useCallback(async (userId: string, sessionId: string) => {
+    try {
+      const [queue, cached] = await Promise.all([
+        listDriverSessionScanActions(userId),
+        listDriverSessionEligibleParcels(userId, sessionId),
+      ]);
+      setStationScanQueue(queue.filter((item) => item.session_id === sessionId));
+      setCachedSessionParcelCount(cached.length);
+    } catch { setActionError(t.offlineStorageUnavailable); }
+  }, [t.offlineStorageUnavailable]);
+
   const syncDriverQueue = useCallback(async () => {
     if (!home || !navigator.onLine || syncingOffline) return;
     setSyncingOffline(true);
@@ -181,16 +212,37 @@ export function DriverWorkspace({ token, language }: { token: string; language: 
     } finally { setSyncingOffline(false); }
   }, [home, loadRun, refreshDriverQueue, selectedRunId, syncingOffline, t.reviewOffline, token]);
 
+  const syncStationScanQueue = useCallback(async () => {
+    if (!home || !activeSession || !navigator.onLine || syncingOffline) return;
+    setSyncingOffline(true);
+    try {
+      const result = await synchronizeDriverSessionScans(home.user_id, (action) =>
+        submitStationSessionScan(token, action.session_id, action.tracking_number, action.expected_version, action.id),
+      );
+      await refreshStationScanQueue(home.user_id, activeSession.id);
+      if (result.markedForReview) setActionError(t.reviewedSessionScan);
+      if (result.completed) setNotice(`${t.scanSaved}: ${result.completed}`);
+    } finally { setSyncingOffline(false); }
+  }, [activeSession, home, refreshStationScanQueue, syncingOffline, t.reviewedSessionScan, t.scanSaved, token]);
+
   useEffect(() => { void load(); }, [load]);
   useEffect(() => {
     if (!home) return;
     void refreshDriverQueue(home.user_id);
-    const onlineAgain = () => { setOnline(true); void syncDriverQueue(); };
+    const onlineAgain = () => { setOnline(true); void syncDriverQueue(); void syncStationScanQueue(); };
     const offlineNow = () => setOnline(false);
     window.addEventListener("online", onlineAgain);
     window.addEventListener("offline", offlineNow);
     return () => { window.removeEventListener("online", onlineAgain); window.removeEventListener("offline", offlineNow); };
-  }, [home, refreshDriverQueue, syncDriverQueue]);
+  }, [home, refreshDriverQueue, syncDriverQueue, syncStationScanQueue]);
+  useEffect(() => {
+    if (!home || !activeSession) {
+      setStationScanQueue([]);
+      setCachedSessionParcelCount(0);
+      return;
+    }
+    void refreshStationScanQueue(home.user_id, activeSession.id);
+  }, [activeSession, home, refreshStationScanQueue]);
   useEffect(() => {
     let current = true;
     if (!activeShift) { setIntakeStations([]); return () => { current = false; }; }
@@ -248,6 +300,41 @@ export function DriverWorkspace({ token, language }: { token: string; language: 
     } finally { setBusyAction(false); }
   }
 
+  async function cacheSessionEligibleParcels() {
+    if (!home || !activeSession || !navigator.onLine || cachingSessionParcels) return;
+    setCachingSessionParcels(true);
+    setActionError("");
+    setNotice("");
+    try {
+      const firstPage = await readStationSessionEligibleParcels(token, activeSession.id, 0);
+      const eligible = [...firstPage.items];
+      for (let offset = firstPage.items.length; offset < firstPage.total; offset += 100) {
+        const page = await readStationSessionEligibleParcels(token, activeSession.id, offset);
+        eligible.push(...page.items);
+      }
+      await replaceDriverSessionEligibleParcels(home.user_id, activeSession.id, eligible.map((parcel) => ({
+        user_id: home.user_id,
+        session_id: activeSession.id,
+        tracking_number: parcel.tracking_number,
+        version: parcel.version,
+      })));
+      await refreshStationScanQueue(home.user_id, activeSession.id);
+      setNotice(`${t.cacheReady}: ${eligible.length}`);
+    } catch (error) {
+      setActionError(`${t.parcelScanError} ${error instanceof Error ? error.message : ""}`);
+    } finally { setCachingSessionParcels(false); }
+  }
+
+  async function discardReviewedStationScan(action: DriverSessionScanAction) {
+    if (!home || action.state !== "failed" || !window.confirm(t.confirmDiscard)) return;
+    try {
+      await removeDriverSessionScanAction(action.id, home.user_id);
+      await refreshStationScanQueue(home.user_id, action.session_id);
+      setActionError("");
+      setNotice(t.discardedOffline);
+    } catch { setActionError(t.offlineStorageUnavailable); }
+  }
+
   async function scanStation(event: FormEvent<HTMLFormElement>, recipientPickup = false) {
     event.preventDefault();
     if (!activeSession || activeSession.status !== "open") { setActionError(t.sessionClosed); return; }
@@ -259,11 +346,38 @@ export function DriverWorkspace({ token, language }: { token: string; language: 
     if (!trackingNumber) { setActionError(t.trackingRequired); return; }
     setBusyAction(true); setActionError(""); setNotice("");
     try {
+      if (!navigator.onLine) {
+        if (recipientPickup) { setActionError(t.offlinePickupBlocked); return; }
+        const cached = (await listDriverSessionEligibleParcels(home!.user_id, activeSession.id))
+          .find((parcel) => parcel.tracking_number.toLowerCase() === trackingNumber.toLowerCase());
+        if (!cached) { setActionError(t.offlineParcelNotCached); return; }
+        const existing = (await listDriverSessionScanActions(home!.user_id)).find((action) =>
+          action.session_id === activeSession.id && action.tracking_number.toLowerCase() === trackingNumber.toLowerCase(),
+        );
+        if (existing) { setActionError(t.duplicateQueuedScan); return; }
+        const eventId = crypto.randomUUID();
+        await saveDriverSessionScanAction({
+          id: eventId,
+          user_id: home!.user_id,
+          session_id: activeSession.id,
+          tracking_number: cached.tracking_number,
+          expected_version: cached.version,
+          created_at: new Date().toISOString(),
+          attempts: 0,
+          state: "pending",
+          last_error: null,
+        });
+        await refreshStationScanQueue(home!.user_id, activeSession.id);
+        setNotice(t.offlineQueuedScan);
+        formElement.reset();
+        return;
+      }
       const parcel = await lookupDriverParcel(token, trackingNumber);
       const result = recipientPickup
         ? await scanRecipientPickup(token, activeSession.id, parcel, qrPayload, crypto.randomUUID())
         : await scanStationSessionParcel(token, activeSession.id, parcel, crypto.randomUUID());
       setNotice(`${recipientPickup ? t.pickupSaved : t.scanSaved}: ${result.tracking_number} · ${result.parcel_status}`);
+      if (!recipientPickup && home) await refreshStationScanQueue(home.user_id, activeSession.id);
       formElement.reset();
     } catch (error) {
       setActionError(`${t.parcelScanError} ${error instanceof Error ? error.message : ""}`);
@@ -480,14 +594,29 @@ export function DriverWorkspace({ token, language }: { token: string; language: 
         {activeSession?.status === "open" ? (
           <div className="workflow-card driver-run-detail">
             <div className="section-heading"><strong>{t.sessionCode}: {activeSession.code}</strong><span className="status-pill">{activeSession.kind === "collection" ? t.collection : t.distribution} · {activeSession.service_date}</span></div>
+            <div className="offline-sync-card">
+              <p className="helper-copy">{t.cacheLimit}</p>
+              <button className="secondary-button" onClick={() => void cacheSessionEligibleParcels()} disabled={!online || busyAction || cachingSessionParcels}>
+                {cachingSessionParcels ? t.cacheBusy : t.cacheEligible}
+              </button>
+              <span className="helper-copy">{cachedSessionParcelCount} {t.cachedCount}</span>
+              {stationScanQueue.length > 0 && <>
+                <div className="section-heading"><h3>{t.pendingSessionScans}</h3><button className="secondary-button" onClick={() => void syncStationScanQueue()} disabled={!online || syncingOffline || !stationScanQueue.some((item) => item.state === "pending")}>{syncingOffline ? t.syncingOffline : t.syncSessionScans}</button></div>
+                {stationScanQueue.map((action) => <article className="offline-review-item" key={action.id}>
+                  <strong>{action.tracking_number}</strong>
+                  <p>{action.state === "failed" ? `${t.reviewedSessionScan} ${action.last_error ?? ""}` : t.pendingCount}</p>
+                  {action.state === "failed" && <button className="secondary-button" onClick={() => void discardReviewedStationScan(action)}>{t.discardSessionScan}</button>}
+                </article>)}
+              </>}
+            </div>
             <form className="action-form" onSubmit={(event) => void scanStation(event)}>
               <label className="workspace-field"><span>{t.trackingNumber}</span><input name="tracking_number" autoComplete="off" required /></label>
-              <button className="primary-button" disabled={busyAction}>{busyAction ? t.saving : t.scanParcel}</button>
+              <button className="primary-button" disabled={busyAction || cachingSessionParcels}>{busyAction ? t.saving : t.scanParcel}</button>
             </form>
             {activeSession.kind === "distribution" && <form className="action-form driver-attempt-form" onSubmit={(event) => void scanStation(event, true)}>
               <label className="workspace-field"><span>{t.trackingNumber}</span><input name="tracking_number" autoComplete="off" required /></label>
               <label className="workspace-field"><span>{t.pickupQr}</span><input name="pickup_qr" autoComplete="off" required /></label>
-              <button className="primary-button" disabled={busyAction}>{busyAction ? t.saving : t.scanPickup}</button>
+              <button className="primary-button" disabled={busyAction || cachingSessionParcels}>{busyAction ? t.saving : t.scanPickup}</button>
             </form>}
             <button className="secondary-button" onClick={() => void finishSession()} disabled={busyAction}>{t.closeSession}</button>
           </div>

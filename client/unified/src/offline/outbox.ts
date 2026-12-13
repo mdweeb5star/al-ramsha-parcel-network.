@@ -44,10 +44,31 @@ export type DriverAttemptAction = {
   last_error: string | null;
 };
 
+export type DriverSessionEligibleParcel = {
+  user_id: string;
+  session_id: string;
+  tracking_number: string;
+  version: number;
+};
+
+export type DriverSessionScanAction = {
+  id: string;
+  user_id: string;
+  session_id: string;
+  tracking_number: string;
+  expected_version: number;
+  created_at: string;
+  attempts: number;
+  state: "pending" | "failed";
+  last_error: string | null;
+};
+
 const DATABASE_NAME = "alramsha-offline-outbox";
-const DATABASE_VERSION = 2;
+const DATABASE_VERSION = 3;
 const STORE_NAME = "warehouse_actions";
 const DRIVER_STORE_NAME = "driver_actions";
+const DRIVER_SCAN_STORE_NAME = "driver_session_scans";
+const DRIVER_PARCEL_CACHE_STORE_NAME = "driver_session_parcels";
 
 function openOutbox(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -66,6 +87,16 @@ function openOutbox(): Promise<IDBDatabase> {
         const store = db.createObjectStore(DRIVER_STORE_NAME, { keyPath: "id" });
         store.createIndex("user_id", "user_id", { unique: false });
       }
+      if (!db.objectStoreNames.contains(DRIVER_SCAN_STORE_NAME)) {
+        const store = db.createObjectStore(DRIVER_SCAN_STORE_NAME, { keyPath: "id" });
+        store.createIndex("user_id", "user_id", { unique: false });
+      }
+      if (!db.objectStoreNames.contains(DRIVER_PARCEL_CACHE_STORE_NAME)) {
+        const store = db.createObjectStore(DRIVER_PARCEL_CACHE_STORE_NAME, {
+          keyPath: ["user_id", "session_id", "tracking_number"],
+        });
+        store.createIndex("user_id", "user_id", { unique: false });
+      }
     };
     request.onsuccess = () => {
       request.result.onversionchange = () => request.result.close();
@@ -73,6 +104,119 @@ function openOutbox(): Promise<IDBDatabase> {
     };
     request.onerror = () => reject(request.error ?? new Error("offline_storage_open_failed"));
   });
+}
+
+export async function listDriverSessionEligibleParcels(
+  userId: string,
+  sessionId: string,
+): Promise<DriverSessionEligibleParcel[]> {
+  const db = await openOutbox();
+  try {
+    const transaction = db.transaction(DRIVER_PARCEL_CACHE_STORE_NAME, "readonly");
+    const request = transaction.objectStore(DRIVER_PARCEL_CACHE_STORE_NAME).index("user_id").getAll(userId);
+    const rows = await new Promise<DriverSessionEligibleParcel[]>((resolve, reject) => {
+      request.onsuccess = () => resolve(request.result as DriverSessionEligibleParcel[]);
+      request.onerror = () => reject(request.error ?? new Error("offline_storage_read_failed"));
+    });
+    await transactionDone(transaction);
+    return rows.filter((row) => row.session_id === sessionId).sort((a, b) => a.tracking_number.localeCompare(b.tracking_number));
+  } finally { db.close(); }
+}
+
+export async function replaceDriverSessionEligibleParcels(
+  userId: string,
+  sessionId: string,
+  rows: DriverSessionEligibleParcel[],
+): Promise<void> {
+  const db = await openOutbox();
+  try {
+    const transaction = db.transaction(DRIVER_PARCEL_CACHE_STORE_NAME, "readwrite");
+    const store = transaction.objectStore(DRIVER_PARCEL_CACHE_STORE_NAME);
+    const request = store.index("user_id").openCursor(IDBKeyRange.only(userId));
+    request.onsuccess = () => {
+      const cursor = request.result;
+      if (cursor) {
+        const parcel = cursor.value as DriverSessionEligibleParcel;
+        if (parcel.session_id === sessionId) cursor.delete();
+        cursor.continue();
+      } else {
+        for (const row of rows) {
+          if (row.user_id === userId && row.session_id === sessionId) store.put(row);
+        }
+      }
+    };
+    await transactionDone(transaction);
+  } finally { db.close(); }
+}
+
+export async function listDriverSessionScanActions(userId: string): Promise<DriverSessionScanAction[]> {
+  const db = await openOutbox();
+  try {
+    const transaction = db.transaction(DRIVER_SCAN_STORE_NAME, "readonly");
+    const request = transaction.objectStore(DRIVER_SCAN_STORE_NAME).index("user_id").getAll(userId);
+    const rows = await new Promise<DriverSessionScanAction[]>((resolve, reject) => {
+      request.onsuccess = () => resolve(request.result as DriverSessionScanAction[]);
+      request.onerror = () => reject(request.error ?? new Error("offline_storage_read_failed"));
+    });
+    await transactionDone(transaction);
+    return rows.sort((a, b) => a.created_at.localeCompare(b.created_at));
+  } finally { db.close(); }
+}
+
+export async function saveDriverSessionScanAction(action: DriverSessionScanAction): Promise<void> {
+  const db = await openOutbox();
+  try {
+    const transaction = db.transaction(DRIVER_SCAN_STORE_NAME, "readwrite");
+    transaction.objectStore(DRIVER_SCAN_STORE_NAME).put(action);
+    await transactionDone(transaction);
+  } finally { db.close(); }
+}
+
+export async function removeDriverSessionScanAction(id: string, userId: string): Promise<void> {
+  const db = await openOutbox();
+  try {
+    const transaction = db.transaction(DRIVER_SCAN_STORE_NAME, "readwrite");
+    const store = transaction.objectStore(DRIVER_SCAN_STORE_NAME);
+    const request = store.get(id);
+    request.onsuccess = () => {
+      const action = request.result as DriverSessionScanAction | undefined;
+      if (action?.user_id === userId) store.delete(id);
+    };
+    await transactionDone(transaction);
+  } finally { db.close(); }
+}
+
+export type DriverSessionScanSyncResult = { completed: number; markedForReview: number; deferred: boolean };
+
+export async function synchronizeDriverSessionScans(
+  userId: string,
+  submit: (action: DriverSessionScanAction) => Promise<unknown>,
+): Promise<DriverSessionScanSyncResult> {
+  const actions = await listDriverSessionScanActions(userId);
+  const result: DriverSessionScanSyncResult = { completed: 0, markedForReview: 0, deferred: false };
+  for (const action of actions) {
+    if (action.state === "failed") continue;
+    try {
+      await submit(action);
+      await removeDriverSessionScanAction(action.id, userId);
+      result.completed += 1;
+    } catch (cause) {
+      const status = typeof cause === "object" && cause !== null && "status" in cause
+        ? Number((cause as { status: unknown }).status)
+        : null;
+      const permanent = status !== null && status >= 400 && status < 500 && status !== 401 && status !== 429;
+      await saveDriverSessionScanAction({
+        ...action,
+        attempts: action.attempts + 1,
+        state: permanent ? "failed" : "pending",
+        last_error: cause instanceof Error ? cause.message : "sync_failed",
+      });
+      if (permanent) { result.markedForReview += 1; continue; }
+      result.deferred = true;
+      break;
+    }
+  }
+  return result;
 }
 
 export async function listDriverAttemptActions(userId: string): Promise<DriverAttemptAction[]> {

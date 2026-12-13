@@ -129,6 +129,14 @@ def test_scheduled_collection_and_distribution_sessions(client, db_session):
         },
         headers=headers,
     ).json()
+    eligible_url = (
+        f"/api/v1/station-sessions/{collection_session.json()['id']}/eligible-parcels"
+    )
+    eligible = client.get(eligible_url, headers=headers)
+    assert eligible.status_code == 200
+    assert eligible.json()["total"] == 1
+    assert eligible.json()["items"] == [{"tracking_number": "SESSION-COLLECT-1", "version": 1}]
+    assert "Session Sender" not in eligible.text
     collect_payload = {
         "tracking_number": booked["tracking_number"],
         "client_event_id": str(uuid4()),
@@ -141,6 +149,7 @@ def test_scheduled_collection_and_distribution_sessions(client, db_session):
     )
     assert collected.status_code == 200
     assert collected.json()["parcel_status"] == "collected"
+    assert client.get(eligible_url, headers=headers).json()["items"] == []
     collect_event = db_session.query(ParcelEvent).filter_by(
         client_event_id=UUID(collect_payload["client_event_id"])
     ).one()
@@ -167,6 +176,9 @@ def test_scheduled_collection_and_distribution_sessions(client, db_session):
     )
     db_session.add(second_parcel)
     db_session.commit()
+    assert client.get(eligible_url, headers=headers).json()["items"] == [
+        {"tracking_number": "SESSION-COLLECT-2", "version": 1}
+    ]
     batch_scan = client.post(
         f"/api/v1/warehouse/collection-batches/{batch.id}/scans",
         json={
@@ -190,6 +202,7 @@ def test_scheduled_collection_and_distribution_sessions(client, db_session):
         == "closed"
     )
     assert db_session.get(CollectionBatch, batch.id).status == "closed"
+    assert client.get(eligible_url, headers=headers).status_code == 409
 
     ready_parcel = Parcel(
         tracking_number="SESSION-READY-1",

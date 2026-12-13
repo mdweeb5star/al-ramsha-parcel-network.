@@ -3,14 +3,21 @@ import { beforeEach, describe, expect, it } from "vitest";
 import {
   listWarehouseActions,
   listDriverAttemptActions,
+  listDriverSessionEligibleParcels,
+  listDriverSessionScanActions,
   removeWarehouseAction,
   removeDriverAttemptAction,
+  removeDriverSessionScanAction,
   saveWarehouseAction,
   saveDriverAttemptAction,
+  replaceDriverSessionEligibleParcels,
+  saveDriverSessionScanAction,
   synchronizeWarehouseActions,
   synchronizeDriverAttemptActions,
+  synchronizeDriverSessionScans,
   type OutboxAction,
   type DriverAttemptAction,
+  type DriverSessionScanAction,
 } from "./outbox";
 
 const databaseName = "alramsha-offline-outbox";
@@ -48,6 +55,15 @@ function driverAction(overrides: Partial<DriverAttemptAction> = {}): DriverAttem
     id: "driver-event-one", user_id: "driver-one", run_id: "run-one", parcel_id: "parcel-one",
     expected_parcel_version: 3,
     values: { outcome: "failed", failure_reason: "recipient_unavailable", notes: "Recipient unavailable" },
+    created_at: "2026-12-07T10:00:00.000Z", attempts: 0, state: "pending", last_error: null,
+    ...overrides,
+  };
+}
+
+function driverScanAction(overrides: Partial<DriverSessionScanAction> = {}): DriverSessionScanAction {
+  return {
+    id: "scan-event-one", user_id: "driver-one", session_id: "session-one",
+    tracking_number: "COLLECT-001", expected_version: 1,
     created_at: "2026-12-07T10:00:00.000Z", attempts: 0, state: "pending", last_error: null,
     ...overrides,
   };
@@ -182,5 +198,52 @@ describe("driver failed-attempt outbox", () => {
       { id: "driver-event-one", state: "failed", attempts: 1 },
       { id: "driver-event-two", state: "failed", last_error: "parcel_sequence_blocked" },
     ]);
+  });
+});
+
+describe("driver station session offline scans", () => {
+  beforeEach(async () => { await deleteOutbox(); });
+
+  it("stores only tracking/version references by station session and driver", async () => {
+    await replaceDriverSessionEligibleParcels("driver-one", "session-one", [
+      { user_id: "driver-one", session_id: "session-one", tracking_number: "COLLECT-001", version: 1 },
+    ]);
+    await replaceDriverSessionEligibleParcels("driver-one", "session-two", [
+      { user_id: "driver-one", session_id: "session-two", tracking_number: "OTHER-SESSION", version: 2 },
+    ]);
+    await replaceDriverSessionEligibleParcels("driver-two", "session-one", [
+      { user_id: "driver-two", session_id: "session-one", tracking_number: "OTHER-DRIVER", version: 1 },
+    ]);
+    await replaceDriverSessionEligibleParcels("driver-one", "session-one", [
+      { user_id: "driver-one", session_id: "session-one", tracking_number: "COLLECT-NEW", version: 2 },
+    ]);
+    expect(await listDriverSessionEligibleParcels("driver-one", "session-one")).toEqual([
+      { user_id: "driver-one", session_id: "session-one", tracking_number: "COLLECT-NEW", version: 2 },
+    ]);
+    expect(await listDriverSessionEligibleParcels("driver-one", "session-two")).toHaveLength(1);
+    expect(await listDriverSessionEligibleParcels("driver-two", "session-one")).toHaveLength(1);
+  });
+
+  it("replays the exact event and removes an accepted scan", async () => {
+    const original = driverScanAction();
+    await saveDriverSessionScanAction(original);
+    const sent: DriverSessionScanAction[] = [];
+    const result = await synchronizeDriverSessionScans("driver-one", async (action) => { sent.push(action); });
+    expect(sent).toEqual([original]);
+    expect(result).toEqual({ completed: 1, markedForReview: 0, deferred: false });
+    expect(await listDriverSessionScanActions("driver-one")).toEqual([]);
+  });
+
+  it("marks stale scans for review and pauses on transient failures", async () => {
+    await saveDriverSessionScanAction(driverScanAction());
+    const failed = await synchronizeDriverSessionScans("driver-one", async () => {
+      throw Object.assign(new Error("station_session_closed"), { status: 409 });
+    });
+    expect(failed).toEqual({ completed: 0, markedForReview: 1, deferred: false });
+    expect(await listDriverSessionScanActions("driver-one")).toMatchObject([
+      { state: "failed", last_error: "station_session_closed", attempts: 1 },
+    ]);
+    await removeDriverSessionScanAction("scan-event-one", "another-driver");
+    expect(await listDriverSessionScanActions("driver-one")).toHaveLength(1);
   });
 });

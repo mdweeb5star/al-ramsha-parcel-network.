@@ -38,6 +38,18 @@ class StationSessionScanRead(BaseModel):
     parcel_version: int
 
 
+class StationSessionEligibleParcel(BaseModel):
+    tracking_number: str
+    version: int
+
+
+class StationSessionEligibleParcelPage(BaseModel):
+    items: list[StationSessionEligibleParcel]
+    total: int
+    offset: int
+    limit: int
+
+
 class RecipientPickupQRScan(BaseModel):
     tracking_number: str = Field(min_length=1, max_length=64)
     qr_payload: str = Field(min_length=32, max_length=200)
