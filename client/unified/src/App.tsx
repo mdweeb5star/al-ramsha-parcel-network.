@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { changePassword, publicApiRequest, readIdentity, requestPasswordReset, resetPassword, signIn, type Identity } from "./api";
+import { changePassword, publicApiRequest, readIdentity, registerCustomerAccount, requestPasswordReset, resetPassword, signIn, verifyCustomerAccount, type Identity } from "./api";
 import { DriverWorkspace } from "./features/driver/DriverWorkspace";
 import { OtherWorkspace } from "./features/workspaces/OtherWorkspaces";
 
@@ -45,6 +45,17 @@ const copy = {
     warehouse: "Warehouse",
     merchant: "Merchant",
     customer: "Customer",
+    createCustomerAccount: "Create customer account",
+    customerRegisterHelp: "Use the email address already registered on your Al-Ramsha customer contact. We will send a verification link before activating the account.",
+    fullName: "Full name",
+    register: "Request account",
+    registrationRequested: "If this email matches an eligible customer record, a verification email will be sent.",
+    registrationUnavailable: "Customer account registration is unavailable right now. Try again later.",
+    registrationFailed: "Could not request customer account verification.",
+    verifyCustomer: "Verify customer email",
+    activateAccount: "Verify and activate account",
+    accountVerified: "Email verified. You can now sign in.",
+    accountVerificationInvalid: "This verification link is invalid or expired. Request a new link.",
     finance: "Finance",
     support: "Support",
     unavailable: "This workspace has not been added to this build yet.",
@@ -98,6 +109,17 @@ const copy = {
     warehouse: "المستودع",
     merchant: "التاجر",
     customer: "العميل",
+    createCustomerAccount: "إنشاء حساب عميل",
+    customerRegisterHelp: "استخدم البريد الإلكتروني المسجل مسبقاً في جهة اتصالك لدى الرمش. سنرسل رابط تأكيد قبل تفعيل الحساب.",
+    fullName: "الاسم الكامل",
+    register: "طلب إنشاء حساب",
+    registrationRequested: "إذا كان البريد يطابق سجل عميل مؤهلاً، فستُرسل رسالة تأكيد.",
+    registrationUnavailable: "تسجيل حساب العميل غير متاح حالياً. حاول لاحقاً.",
+    registrationFailed: "تعذر طلب تأكيد حساب العميل.",
+    verifyCustomer: "تأكيد بريد العميل",
+    activateAccount: "تأكيد البريد وتفعيل الحساب",
+    accountVerified: "تم تأكيد البريد. يمكنك تسجيل الدخول الآن.",
+    accountVerificationInvalid: "رابط التأكيد غير صالح أو منتهي الصلاحية. اطلب رابطاً جديداً.",
     finance: "المالية",
     support: "الدعم",
     unavailable: "مساحة العمل هذه غير متاحة في هذا الإصدار بعد.",
@@ -261,16 +283,23 @@ function LoginPage({
   const [resetToken, setResetToken] = useState(() => {
     return new URLSearchParams(window.location.hash.slice(1)).get("password-reset") ?? "";
   });
-  const [screen, setScreen] = useState<"login" | "request" | "reset" | "tracking">(() => resetToken ? "reset" : window.location.hash === "#track" ? "tracking" : "login");
+  const [customerVerificationToken] = useState(() => {
+    return new URLSearchParams(window.location.hash.slice(1)).get("customer-verify") ?? "";
+  });
+  const [screen, setScreen] = useState<"login" | "request" | "reset" | "tracking" | "register" | "verify">(() => customerVerificationToken ? "verify" : resetToken ? "reset" : window.location.hash === "#track" ? "tracking" : "login");
   const [trackingNumber, setTrackingNumber] = useState("");
   const [tracking, setTracking] = useState<{ tracking_number: string; current_status: string; events: { status: string; recorded_at: string }[] } | null>(null);
   const [trackingError, setTrackingError] = useState<string | null>(null);
   const [resetBusy, setResetBusy] = useState(false);
   const [resetError, setResetError] = useState<string | null>(null);
   const [resetNotice, setResetNotice] = useState<string | null>(null);
+  const [registrationName, setRegistrationName] = useState("");
+  const [registrationEmail, setRegistrationEmail] = useState("");
+  const [registrationPassword, setRegistrationPassword] = useState("");
+  const [registrationPasswordConfirm, setRegistrationPasswordConfirm] = useState("");
 
   useEffect(() => {
-    if (window.location.hash.includes("password-reset=")) {
+    if (window.location.hash.includes("password-reset=") || window.location.hash.includes("customer-verify=")) {
       window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}`);
     }
   }, []);
@@ -328,6 +357,46 @@ function LoginPage({
     }
   }
 
+  async function handleCustomerRegistration(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setResetError(null);
+    setResetNotice(null);
+    if (registrationPassword !== registrationPasswordConfirm) {
+      setResetError(t.passwordsDoNotMatch);
+      return;
+    }
+    setResetBusy(true);
+    try {
+      await registerCustomerAccount(
+        registrationEmail.trim(),
+        registrationName.trim(),
+        registrationPassword,
+      );
+      setResetNotice(t.registrationRequested);
+      setRegistrationPassword("");
+      setRegistrationPasswordConfirm("");
+    } catch (cause) {
+      const message = cause instanceof Error ? cause.message : "request_failed";
+      setResetError(message === "customer_registration_unavailable" ? t.registrationUnavailable : t.registrationFailed);
+    } finally {
+      setResetBusy(false);
+    }
+  }
+
+  async function handleCustomerVerification() {
+    setResetError(null);
+    setResetBusy(true);
+    try {
+      await verifyCustomerAccount(customerVerificationToken);
+      setScreen("login");
+      setResetNotice(t.accountVerified);
+    } catch {
+      setResetError(t.accountVerificationInvalid);
+    } finally {
+      setResetBusy(false);
+    }
+  }
+
   async function handleTracking(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const value = trackingNumber.trim();
@@ -375,7 +444,7 @@ function LoginPage({
         <div className="login-topline"><LanguageToggle language={language} setLanguage={setLanguage} /></div>
         <div className="login-form-wrap">
           <p className="eyebrow">{t.brand}</p>
-          <h2>{screen === "login" ? t.signIn : screen === "request" ? t.resetRequestTitle : screen === "reset" ? t.newPasswordTitle : t.trackParcel}</h2>
+          <h2>{screen === "login" ? t.signIn : screen === "request" ? t.resetRequestTitle : screen === "reset" ? t.newPasswordTitle : screen === "register" ? t.createCustomerAccount : screen === "verify" ? t.verifyCustomer : t.trackParcel}</h2>
           {screen === "login" && <form onSubmit={handleSubmit}>
             <label>
               <span>{t.loginIdentifier}</span>
@@ -393,6 +462,7 @@ function LoginPage({
               {!busy && <span aria-hidden="true">→</span>}
             </button>
             <button className="text-button login-reset-link" type="button" onClick={openResetRequest}>{t.forgotPassword}</button>
+            <button className="text-button login-reset-link" type="button" onClick={() => { setResetError(null); setResetNotice(null); setScreen("register"); }}>{t.createCustomerAccount}</button>
             <button className="text-button login-reset-link" type="button" onClick={openTracking}>{t.trackParcel}</button>
           </form>}
           {screen === "request" && <form onSubmit={(event) => void handleResetRequest(event)}>
@@ -423,6 +493,23 @@ function LoginPage({
             </button>
             <button className="text-button login-reset-link" type="button" onClick={backToLogin}>{t.backToSignIn}</button>
           </form>}
+          {screen === "register" && <form onSubmit={(event) => void handleCustomerRegistration(event)}>
+            <p className="helper-copy">{t.customerRegisterHelp}</p>
+            <label><span>{t.fullName}</span><input autoComplete="name" required maxLength={160} value={registrationName} onChange={(event) => setRegistrationName(event.target.value)} /></label>
+            <label><span>{t.email}</span><input type="email" autoComplete="email" required maxLength={320} value={registrationEmail} onChange={(event) => setRegistrationEmail(event.target.value)} /></label>
+            <label><span>{t.newPassword}</span><input type="password" autoComplete="new-password" minLength={12} maxLength={128} required value={registrationPassword} onChange={(event) => setRegistrationPassword(event.target.value)} /></label>
+            <label><span>{t.confirmPassword}</span><input type="password" autoComplete="new-password" minLength={12} maxLength={128} required value={registrationPasswordConfirm} onChange={(event) => setRegistrationPasswordConfirm(event.target.value)} /></label>
+            {resetError && <p className="form-error" role="alert">{resetError}</p>}
+            {resetNotice && <p className="success-message" role="status">{resetNotice}</p>}
+            <button className="primary-button" type="submit" disabled={resetBusy}>{resetBusy ? t.sendingResetLink : t.register}</button>
+            <button className="text-button login-reset-link" type="button" onClick={backToLogin}>{t.backToSignIn}</button>
+          </form>}
+          {screen === "verify" && <div>
+            <p className="helper-copy">{t.customerRegisterHelp}</p>
+            {resetError && <p className="form-error" role="alert">{resetError}</p>}
+            <button className="primary-button" type="button" disabled={resetBusy || !customerVerificationToken} onClick={() => void handleCustomerVerification()}>{resetBusy ? t.sendingResetLink : t.activateAccount}</button>
+            <button className="text-button login-reset-link" type="button" onClick={backToLogin}>{t.backToSignIn}</button>
+          </div>}
           {screen === "tracking" && <>
             <form onSubmit={(event) => void handleTracking(event)}>
               <label><span>{t.trackingNumber}</span><input type="text" autoComplete="off" required value={trackingNumber} onChange={(event) => setTrackingNumber(event.target.value)} /></label>

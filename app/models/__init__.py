@@ -24,7 +24,14 @@ from app.models.finance import (
     SubscriptionPlan,
     SubscriptionUsage,
 )
-from app.models.identity import PasswordResetToken, Permission, Role, Station, User
+from app.models.identity import (
+    CustomerAccountVerificationToken,
+    PasswordResetToken,
+    Permission,
+    Role,
+    Station,
+    User,
+)
 from app.models.network import (
     DriverProfile,
     DriverVehicleAssignment,
@@ -67,6 +74,7 @@ __all__ = [
     "CashHandoverItem",
     "CodTransaction",
     "Customer",
+    "CustomerAccountVerificationToken",
     "CustomerPickupQRProof",
     "DeliveryAttempt",
     "DeliveryRun",

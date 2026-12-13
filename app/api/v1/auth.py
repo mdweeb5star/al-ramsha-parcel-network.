@@ -7,6 +7,7 @@ from secrets import token_urlsafe
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy import func, select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.api.dependencies import get_current_user
@@ -14,9 +15,13 @@ from app.core.config import get_settings
 from app.core.security import create_access_token, hash_password, verify_password
 from app.core.workspaces import workspaces_for_roles
 from app.db.session import get_db
-from app.models.identity import PasswordResetToken, User
+from app.models.identity import CustomerAccountVerificationToken, PasswordResetToken, Role, User
 from app.models.network import DriverProfile, merchant_users
+from app.models.parcel import Customer
 from app.schemas.auth import (
+    CustomerAccountMessage,
+    CustomerAccountRegister,
+    CustomerAccountVerify,
     PasswordChange,
     PasswordResetConfirm,
     PasswordResetRequest,
@@ -24,10 +29,149 @@ from app.schemas.auth import (
     TokenRead,
     UserRead,
 )
-from app.services.password_reset import send_password_reset_email, send_password_reset_sms
+from app.services.password_reset import (
+    send_customer_verification_email,
+    send_password_reset_email,
+    send_password_reset_sms,
+)
 
 router = APIRouter(prefix="/auth", tags=["authentication"])
 logger = logging.getLogger(__name__)
+CUSTOMER_REGISTRATION_MESSAGE = (
+    "If an eligible customer record exists, a verification email will be sent."
+)
+
+
+def _as_utc(value: datetime) -> datetime:
+    """SQLite drops timezone metadata; interpret stored UTC timestamps consistently."""
+    return value.replace(tzinfo=UTC) if value.tzinfo is None else value.astimezone(UTC)
+
+
+@router.post(
+    "/customer/register",
+    response_model=CustomerAccountMessage,
+    summary="Request a verified customer account for an existing customer record",
+)
+def register_customer_account(payload: CustomerAccountRegister, db: Session = Depends(get_db)):
+    settings = get_settings()
+    if not settings.password_reset_email_configured:
+        raise HTTPException(status_code=503, detail="customer_registration_unavailable")
+    email = payload.email.strip().lower()
+    customers = list(
+        db.scalars(
+            select(Customer)
+            .where(func.lower(Customer.email) == email)
+            .limit(2)
+        )
+    )
+    if len(customers) != 1:
+        return CustomerAccountMessage(message=CUSTOMER_REGISTRATION_MESSAGE)
+    customer = customers[0]
+    if (
+        customer.email is None
+        or db.scalar(select(User.id).where(User.customer_id == customer.id))
+        or db.scalar(select(User.id).where(func.lower(User.email) == email))
+    ):
+        return CustomerAccountMessage(message=CUSTOMER_REGISTRATION_MESSAGE)
+
+    now = datetime.now(UTC)
+    latest = db.scalar(
+        select(CustomerAccountVerificationToken)
+        .where(CustomerAccountVerificationToken.customer_id == customer.id)
+        .order_by(CustomerAccountVerificationToken.created_at.desc())
+        .limit(1)
+    )
+    cooldown_elapsed = (
+        (now - _as_utc(latest.created_at)).total_seconds() if latest else None
+    )
+    if (
+        cooldown_elapsed is not None
+        and cooldown_elapsed < settings.password_reset_request_cooldown_seconds
+    ):
+        return CustomerAccountMessage(message=CUSTOMER_REGISTRATION_MESSAGE)
+
+    db.execute(
+        update(CustomerAccountVerificationToken)
+        .where(
+            CustomerAccountVerificationToken.customer_id == customer.id,
+            CustomerAccountVerificationToken.used_at.is_(None),
+        )
+        .values(used_at=now)
+    )
+    raw_token = token_urlsafe(32)
+    token_row = CustomerAccountVerificationToken(
+        customer_id=customer.id,
+        email=customer.email,
+        full_name=payload.full_name.strip(),
+        password_hash=hash_password(payload.password),
+        token_hash=sha256(raw_token.encode("utf-8")).hexdigest(),
+        expires_at=now + timedelta(minutes=settings.password_reset_ttl_minutes),
+    )
+    db.add(token_row)
+    db.commit()
+
+    try:
+        send_customer_verification_email(settings, customer.email, raw_token)
+    except Exception as exc:
+        logger.warning("Customer account verification delivery failed (%s)", type(exc).__name__)
+        token_row.used_at = datetime.now(UTC)
+        db.commit()
+    return CustomerAccountMessage(message=CUSTOMER_REGISTRATION_MESSAGE)
+
+
+@router.post(
+    "/customer/verify",
+    summary="Verify email and activate a customer account",
+)
+def verify_customer_account(payload: CustomerAccountVerify, db: Session = Depends(get_db)):
+    now = datetime.now(UTC)
+    token_hash = sha256(payload.token.encode("utf-8")).hexdigest()
+    token_row = db.scalar(
+        select(CustomerAccountVerificationToken)
+        .where(CustomerAccountVerificationToken.token_hash == token_hash)
+        .with_for_update()
+    )
+    if (
+        token_row is None
+        or token_row.used_at is not None
+        or _as_utc(token_row.expires_at) <= now
+    ):
+        raise HTTPException(status_code=400, detail="customer_verification_invalid_or_expired")
+
+    customer = db.scalar(
+        select(Customer).where(Customer.id == token_row.customer_id).with_for_update()
+    )
+    if (
+        customer is None
+        or customer.email is None
+        or customer.email.strip().lower() != token_row.email.strip().lower()
+        or db.scalar(select(User.id).where(User.customer_id == customer.id)) is not None
+        or db.scalar(select(User.id).where(func.lower(User.email) == token_row.email.lower()))
+        is not None
+    ):
+        raise HTTPException(status_code=400, detail="customer_verification_invalid_or_expired")
+
+    role = db.scalar(select(Role).where(Role.key == "individual_customer"))
+    if role is None:
+        raise HTTPException(status_code=503, detail="customer_account_role_unavailable")
+    user = User(
+        email=token_row.email,
+        full_name=token_row.full_name,
+        password_hash=token_row.password_hash,
+        customer_id=customer.id,
+        roles=[role],
+    )
+    db.add(user)
+    token_row.used_at = now
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(
+            status_code=400,
+            detail="customer_verification_invalid_or_expired",
+        ) from None
+    return {"message": "customer_account_verified"}
 
 
 def _normalize_phone_number(value: str) -> str | None:

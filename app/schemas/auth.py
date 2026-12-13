@@ -1,4 +1,5 @@
 import re
+from datetime import datetime
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -52,6 +53,40 @@ class PasswordResetConfirm(BaseModel):
 class PasswordChange(BaseModel):
     current_password: str = Field(min_length=1, max_length=128)
     new_password: str = Field(min_length=12, max_length=128)
+
+
+class CustomerAccountRegister(BaseModel):
+    email: str = Field(min_length=6, max_length=320)
+    full_name: str = Field(min_length=1, max_length=160)
+    password: str = Field(min_length=12, max_length=128)
+
+    @model_validator(mode="after")
+    def validate_email(self):
+        if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", self.email.strip()):
+            raise ValueError("provide a valid email address")
+        return self
+
+
+class CustomerAccountVerify(BaseModel):
+    token: str = Field(min_length=20, max_length=256)
+
+
+class CustomerAccountMessage(BaseModel):
+    message: str = "If an eligible customer record exists, a verification email will be sent."
+
+
+class CustomerParcelSummary(BaseModel):
+    tracking_number: str
+    current_status: str
+    created_at: datetime
+    updated_at: datetime
+
+
+class CustomerParcelPage(BaseModel):
+    items: list[CustomerParcelSummary]
+    total: int
+    offset: int
+    limit: int
 
 
 class PasswordResetRequestRead(BaseModel):

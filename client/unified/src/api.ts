@@ -215,6 +215,22 @@ export function requestPasswordReset(identifier: string): Promise<{ message: str
   return publicApiPost("/auth/password-reset/request", { identifier });
 }
 
+export function registerCustomerAccount(
+  email: string,
+  fullName: string,
+  password: string,
+): Promise<{ message: string }> {
+  return publicApiPost("/auth/customer/register", {
+    email,
+    full_name: fullName,
+    password,
+  });
+}
+
+export function verifyCustomerAccount(token: string): Promise<{ message: string }> {
+  return publicApiPost("/auth/customer/verify", { token });
+}
+
 export function resetPassword(token: string, newPassword: string): Promise<{ message: string }> {
   return publicApiPost("/auth/password-reset/confirm", { token, new_password: newPassword });
 }

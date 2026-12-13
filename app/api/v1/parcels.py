@@ -11,6 +11,7 @@ from app.db.session import get_db
 from app.models.identity import User
 from app.models.network import merchant_customer_links, merchant_users
 from app.models.parcel import Customer, Parcel, ParcelEvent
+from app.schemas.auth import CustomerParcelPage, CustomerParcelSummary
 from app.schemas.operations import RecipientPickupQRRead
 from app.schemas.parcels import (
     CustomerCreate,
@@ -31,6 +32,38 @@ from app.services.operations import issue_recipient_pickup_qr
 from app.services.parcels import create_parcel, ensure_station_scope, transition_parcel
 
 router = APIRouter(tags=["customers", "parcels"])
+
+
+@router.get("/customers/me/parcels", response_model=CustomerParcelPage, tags=["customers"])
+def list_my_customer_parcels(
+    offset: int = Query(default=0, ge=0),
+    limit: int = Query(default=50, ge=1, le=100),
+    db: Session = Depends(get_db),
+    user: User = Depends(require_permission("customer.self.read")),
+):
+    if user.customer_id is None:
+        raise HTTPException(status_code=403, detail="customer_account_not_linked")
+    base_query = select(Parcel).where(
+        (Parcel.sender_id == user.customer_id) | (Parcel.recipient_id == user.customer_id)
+    )
+    total = db.scalar(select(func.count()).select_from(base_query.subquery())) or 0
+    parcels = db.scalars(
+        base_query.order_by(Parcel.created_at.desc(), Parcel.id).offset(offset).limit(limit)
+    )
+    return CustomerParcelPage(
+        items=[
+            CustomerParcelSummary(
+                tracking_number=parcel.tracking_number,
+                current_status=str(parcel.status),
+                created_at=parcel.created_at,
+                updated_at=parcel.updated_at,
+            )
+            for parcel in parcels
+        ],
+        total=total,
+        offset=offset,
+        limit=limit,
+    )
 
 
 @router.get(

@@ -111,7 +111,10 @@ class Settings(BaseSettings):
                 or reset_url.query
                 or reset_url.fragment
             ):
-                raise ValueError("PASSWORD_RESET_BASE_URL must be an HTTP(S) page URL without query or fragment")
+                raise ValueError(
+                    "PASSWORD_RESET_BASE_URL must be an HTTP(S) page URL "
+                    "without query or fragment"
+                )
             if self.app_env.lower() == "production" and reset_url.scheme != "https":
                 raise ValueError("PASSWORD_RESET_BASE_URL must use HTTPS in production")
         if self.password_reset_from_email and (
