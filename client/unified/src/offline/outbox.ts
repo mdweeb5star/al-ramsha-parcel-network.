@@ -1,10 +1,16 @@
-export type WarehouseScanPath = "/warehouse/local-receipts" | "/warehouse/sort-scans";
+export type WarehouseScanPath =
+  | "/warehouse/local-receipts"
+  | "/warehouse/sort-scans"
+  | `/warehouse/manifests/${string}/receipts`;
 
 export type WarehouseScanPayload = {
   tracking_number: string;
-  expected_version: number;
   client_event_id: string;
+  expected_version?: number;
   lane?: string | null;
+  expected_manifest_version?: number;
+  expected_parcel_version?: number;
+  condition?: "normal" | "damaged";
 };
 
 export type OutboxAction = {
@@ -109,8 +115,19 @@ export async function synchronizeWarehouseActions(
 ): Promise<WarehouseSyncResult> {
   const actions = await listWarehouseActions(userId);
   const result: WarehouseSyncResult = { completed: 0, markedForReview: 0, deferred: false };
+  const blockedManifestIds = new Set<string>();
   for (const action of actions) {
-    if (action.state === "failed") continue;
+    const manifestId = action.path.match(/^\/warehouse\/manifests\/([^/]+)\/receipts$/)?.[1];
+    if (action.state === "failed") {
+      if (manifestId) blockedManifestIds.add(manifestId);
+      continue;
+    }
+    if (manifestId && blockedManifestIds.has(manifestId)) {
+      await saveWarehouseAction({ ...action, state: "failed", last_error: "manifest_sequence_blocked" });
+      result.markedForReview += 1;
+      result.deferred = true;
+      continue;
+    }
     try {
       await submit(action);
       await removeWarehouseAction(action.id, userId);
@@ -128,6 +145,7 @@ export async function synchronizeWarehouseActions(
       });
       if (permanent) {
         result.markedForReview += 1;
+        if (manifestId) blockedManifestIds.add(manifestId);
         continue;
       }
       result.deferred = true;

@@ -18,7 +18,7 @@ Use React and TypeScript with a responsive component system and installable PWA 
 
 - Authentication/session adapter stores revocable session material securely.
 - Scanner adapter uses the camera/barcode library available on the current platform.
-- Offline warehouse scan queue currently uses per-user IndexedDB in browsers and the Android WebView. Browser/WebView IndexedDB is not encrypted by this implementation; an encrypted native database adapter, protected reference-data cache, and driver queues remain future work.
+- Offline warehouse queue currently uses per-user IndexedDB in browsers and the Android WebView for local receipt/sort scans and receipt scans against a loaded, dispatched manifest. Manifest receipts replay in order with their manifest version; a conflict blocks later receipts for that manifest for review. Manifest creation, dispatch, and close remain online-only. Browser/WebView IndexedDB is not encrypted by this implementation; an encrypted native database adapter, protected reference-data cache, and driver queues remain future work.
 - Notification and location adapters request permission only for the relevant, disclosed workflows.
 - API client shares typed REST contracts, idempotency, error handling, locale, and trace metadata.
 
