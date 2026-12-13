@@ -126,10 +126,26 @@ fieldset.workspace-field > label, .weekday-options label { display: flex; align-
 .offline-sync-card { margin-bottom: 18px; }
 .sync-offline { color: #9a4a1e !important; background: #fff0e6; }
 .sync-summary { display: flex; flex-wrap: wrap; gap: 8px 20px; color: #66766e; font-size: 12px; }
+.shipment-row > div { display: grid; gap: 4px; }
+.parcel-print-label { width: min(100%, 420px); margin: 12px auto; padding: 24px; display: grid; justify-items: center; gap: 10px; color: #101714; background: #fff; border: 1px solid #9ba59f; border-radius: 10px; text-align: center; }
+.parcel-print-label img { width: 260px; height: 260px; image-rendering: pixelated; }
+.parcel-print-label h3 { margin: 0; font-size: 24px; overflow-wrap: anywhere; }
+.parcel-print-label p { margin: 0; font-family: ui-monospace, monospace; letter-spacing: .08em; overflow-wrap: anywhere; }
 
 [dir="rtl"] { font-family: "Noto Sans Arabic", "DM Sans", sans-serif; }
 [dir="rtl"] .login-brand-panel h1 { letter-spacing: 0; }
 [dir="rtl"] .primary-button span { transform: rotate(180deg); }
+
+@media print {
+  @page { size: 100mm 150mm; margin: 5mm; }
+  body * { visibility: hidden !important; }
+  .label-preview-area, .label-preview-area * { visibility: visible !important; }
+  .label-preview-area { position: fixed !important; inset: 0 !important; margin: 0 !important; padding: 0 !important; border: 0 !important; box-shadow: none !important; background: #fff !important; }
+  .label-preview-area > :not(.parcel-print-label) { display: none !important; }
+  .parcel-print-label { width: 90mm !important; min-height: 130mm !important; margin: 0 auto !important; padding: 8mm !important; border: 1px solid #111 !important; border-radius: 0 !important; background: #fff !important; }
+  .parcel-print-label img { width: 68mm !important; height: 68mm !important; }
+  .no-print { display: none !important; }
+}
 
 @media (max-width: 760px) {
   .login-layout { grid-template-columns: 1fr; }

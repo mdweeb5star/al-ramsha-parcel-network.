@@ -119,6 +119,7 @@ def list_merchant_parcels(
     return MerchantParcelListRead(
         items=[
             MerchantParcelListItem(
+                id=parcel.id,
                 tracking_number=parcel.tracking_number,
                 canonical_status=canonical_statuses.get(str(parcel.status), str(parcel.status)),
                 version=parcel.version,

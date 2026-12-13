@@ -54,6 +54,7 @@ class MerchantBulkParcelRead(BaseModel):
 
 
 class MerchantParcelListItem(BaseModel):
+    id: UUID
     tracking_number: str
     canonical_status: str
     version: int

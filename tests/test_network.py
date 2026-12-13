@@ -543,6 +543,7 @@ def test_merchant_parcel_label_and_tenant_isolation(client, db_session):
     assert parcel_page.json()["total"] == 3
     assert len(parcel_page.json()["items"]) == 3
     assert parcel_page.json()["items"][0]["canonical_status"] == "BOOKED"
+    assert str(parcel.json()["id"]) in {row["id"] for row in parcel_page.json()["items"]}
     assert "sender_id" not in parcel_page.json()["items"][0]
     limited_page = client.get(merchant_parcels_url + "?limit=1", headers=seller_headers)
     assert limited_page.json()["total"] == 3

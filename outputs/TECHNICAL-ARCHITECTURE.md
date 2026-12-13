@@ -144,7 +144,7 @@ Implemented route slices are documented by generated OpenAPI. `GET /api/v1/parce
 
 `GET /api/v1/auth/me` returns identity, role keys, and role-derived workspace keys for the unified client shell. The current mapping is centralized in `app/core/workspaces.py`; workspace keys only control navigation, while existing API permission dependencies remain authoritative.
 
-Driver intake routes currently include `GET /api/v1/drivers/me/intake-stations` (active destination stations; requires an active assigned driver shift) and `POST /api/v1/drivers/me/parcels` (sender/recipient, optional supplied tracking number, item list, dimensions and special-handling notes). Parcel origin comes from the authenticated driver assignment. Parcel, label and registration event are persisted together, and `client_event_id` provides replay protection. The endpoint intentionally accepts no prices or COD values. Intake is online-only in the current Android client; private photo attachment and printable label export remain open.
+Driver intake routes currently include `GET /api/v1/drivers/me/intake-stations` (active destination stations; requires an active assigned driver shift) and `POST /api/v1/drivers/me/parcels` (sender/recipient, optional supplied tracking number, item list, dimensions and special-handling notes). Parcel origin comes from the authenticated driver assignment. Parcel, label and registration event are persisted together, and `client_event_id` provides replay protection. The endpoint intentionally accepts no prices or COD values. Intake is online-only; private photo attachment and offline-safe reconciliation remain open. Both driver and merchant workspaces can render and print the existing QR label payload.
 
 ## 6. Roles and access boundaries
 

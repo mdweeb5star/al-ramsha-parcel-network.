@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import QRCode from "qrcode";
 import {
   ApiError,
   closeStationSession,
@@ -44,6 +45,7 @@ import {
 } from "../../offline/outbox";
 
 type Language = "en" | "ar";
+type DriverLabelPreview = DriverParcelIntakeResult & { label: DriverParcelIntakeResult["label"] & { qr_data_url: string } };
 type AttemptValues = {
   outcome: "delivered" | "failed";
   proof_qr?: string;
@@ -86,7 +88,7 @@ const text = {
     cacheEligible: "Prepare parcels for offline scans", cacheBusy: "Preparing…", cacheReady: "Cached eligible parcels", cacheLimit: "Only parcels cached before going offline can be queued. Status and session validity are rechecked by the server when synced.", cachedCount: "cached", offlineQueuedScan: "Station scan queued on this device.", offlineParcelNotCached: "This parcel was not prepared for offline use. Connect and prepare eligible parcels first.", duplicateQueuedScan: "This parcel already has a pending or reviewed scan for this session.", offlinePickupBlocked: "Recipient QR pickup requires an online connection.", pendingSessionScans: "Queued station scans", syncSessionScans: "Sync station scans", reviewedSessionScan: "This scan needs review against the current parcel and session state.", discardSessionScan: "Remove reviewed scan",
     trackingRequired: "Enter or scan the parcel tracking number.", sessionNeedsShift: "Start a driver shift before opening a station session.", sessionClosed: "This station session is closed.",
     shiftActionError: "Could not update the driver shift.", sessionActionError: "Could not update the station session.", parcelScanError: "Could not record the parcel scan.", shiftEndingBlocked: "Close the active station session before ending the shift.",
-    intake: "Register parcel", intakeHelp: "Create a parcel from this station. No merchant, COD, or delivery fee is added here.", destination: "Destination station", senderName: "Sender name", senderPhone: "Sender phone", senderAddress: "Sender address", recipientName: "Recipient name", recipientPhone: "Recipient phone", recipientAddress: "Recipient address", itemDescription: "Item description", itemQuantity: "Quantity", handlingNotes: "Handling notes", optionalTracking: "Tracking number (optional)", createLabel: "Register and create label", parcelCreated: "Parcel registered", labelCode: "Label barcode", intakeError: "Could not register this parcel.", intakeNeedsShift: "Start your driver shift before registering a parcel.", noIntakeStations: "No active destination stations are available.",
+    intake: "Register parcel", intakeHelp: "Create a parcel from this station. No merchant, COD, or delivery fee is added here.", destination: "Destination station", senderName: "Sender name", senderPhone: "Sender phone", senderAddress: "Sender address", recipientName: "Recipient name", recipientPhone: "Recipient phone", recipientAddress: "Recipient address", itemDescription: "Item description", itemQuantity: "Quantity", handlingNotes: "Handling notes", optionalTracking: "Tracking number (optional)", createLabel: "Register and create label", parcelCreated: "Parcel registered", labelCode: "Label barcode", printLabel: "Print label", intakeError: "Could not register this parcel.", intakeNeedsShift: "Start your driver shift before registering a parcel.", noIntakeStations: "No active destination stations are available.",
   },
   ar: {
     title: "مساحة عمل السائق", assignedStation: "المحطة المتنقلة المسندة", noStation: "لم تُسند محطة متنقلة إلى هذا السائق.",
@@ -114,7 +116,7 @@ const text = {
     cacheEligible: "تهيئة الطرود للمسح دون اتصال", cacheBusy: "جارٍ التهيئة…", cacheReady: "تم حفظ الطرود المؤهلة", cacheLimit: "لا يمكن تسجيل طرد دون اتصال إلا بعد تهيئته مسبقاً. سيتحقق الخادم من الحالة والجلسة عند المزامنة.", cachedCount: "محفوظ", offlineQueuedScan: "حُفظ مسح المحطة على هذا الجهاز.", offlineParcelNotCached: "لم تتم تهيئة هذا الطرد للاستخدام دون اتصال. اتصل بالشبكة وهيّئ الطرود المؤهلة أولاً.", duplicateQueuedScan: "يوجد مسح معلق أو يحتاج للمراجعة لهذا الطرد في الجلسة.", offlinePickupBlocked: "يتطلب استلام رمز QR للمستلم اتصالاً مباشراً.", pendingSessionScans: "مسحات المحطة المحفوظة", syncSessionScans: "مزامنة مسحات المحطة", reviewedSessionScan: "تحتاج هذه المسحة إلى مراجعة حالة الطرد والجلسة الحالية.", discardSessionScan: "حذف المسحة التي تمت مراجعتها",
     trackingRequired: "أدخل أو امسح رقم تتبع الطرد.", sessionNeedsShift: "ابدأ وردية السائق قبل فتح جلسة المحطة.", sessionClosed: "جلسة المحطة مغلقة.",
     shiftActionError: "تعذر تحديث وردية السائق.", sessionActionError: "تعذر تحديث جلسة المحطة.", parcelScanError: "تعذر تسجيل مسح الطرد.", shiftEndingBlocked: "أغلق جلسة المحطة النشطة قبل إنهاء الوردية.",
-    intake: "تسجيل طرد", intakeHelp: "أنشئ طرداً من هذه المحطة. لن تتم إضافة تاجر أو تحصيل نقد عند الاستلام أو رسم توصيل هنا.", destination: "محطة الوجهة", senderName: "اسم المرسل", senderPhone: "هاتف المرسل", senderAddress: "عنوان المرسل", recipientName: "اسم المستلم", recipientPhone: "هاتف المستلم", recipientAddress: "عنوان المستلم", itemDescription: "وصف المحتوى", itemQuantity: "الكمية", handlingNotes: "ملاحظات التعامل", optionalTracking: "رقم التتبع (اختياري)", createLabel: "تسجيل وإنشاء ملصق", parcelCreated: "تم تسجيل الطرد", labelCode: "رمز الملصق", intakeError: "تعذر تسجيل الطرد.", intakeNeedsShift: "ابدأ وردية السائق قبل تسجيل طرد.", noIntakeStations: "لا توجد محطات وجهة نشطة متاحة.",
+    intake: "تسجيل طرد", intakeHelp: "أنشئ طرداً من هذه المحطة. لن تتم إضافة تاجر أو تحصيل نقد عند الاستلام أو رسم توصيل هنا.", destination: "محطة الوجهة", senderName: "اسم المرسل", senderPhone: "هاتف المرسل", senderAddress: "عنوان المرسل", recipientName: "اسم المستلم", recipientPhone: "هاتف المستلم", recipientAddress: "عنوان المستلم", itemDescription: "وصف المحتوى", itemQuantity: "الكمية", handlingNotes: "ملاحظات التعامل", optionalTracking: "رقم التتبع (اختياري)", createLabel: "تسجيل وإنشاء ملصق", parcelCreated: "تم تسجيل الطرد", labelCode: "رمز الملصق", printLabel: "طباعة الملصق", intakeError: "تعذر تسجيل الطرد.", intakeNeedsShift: "ابدأ وردية السائق قبل تسجيل طرد.", noIntakeStations: "لا توجد محطات وجهة نشطة متاحة.",
   },
 } satisfies Record<Language, Record<string, string | string[]>>;
 
@@ -123,7 +125,7 @@ export function DriverWorkspace({ token, language }: { token: string; language: 
   const [activeShift, setActiveShift] = useState<DriverShift | null>(null);
   const [activeSession, setActiveSession] = useState<StationSession | null>(null);
   const [intakeStations, setIntakeStations] = useState<Station[]>([]);
-  const [intakeResult, setIntakeResult] = useState<DriverParcelIntakeResult | null>(null);
+  const [intakeResult, setIntakeResult] = useState<DriverLabelPreview | null>(null);
   const [sessionDate, setSessionDate] = useState(localDateValue);
   const [runs, setRuns] = useState<DeliveryRun[]>([]);
   const [runDetail, setRunDetail] = useState<DeliveryRunDetail | null>(null);
@@ -402,7 +404,8 @@ export function DriverWorkspace({ token, language }: { token: string; language: 
     setBusyAction(true); setActionError(""); setNotice(""); setIntakeResult(null);
     try {
       const result = await registerDriverParcel(token, payload);
-      setIntakeResult(result);
+      const qr_data_url = await QRCode.toDataURL(result.label.qr_payload, { errorCorrectionLevel: "M", margin: 2, width: 320 });
+      setIntakeResult({ ...result, label: { ...result.label, qr_data_url } });
       setNotice(`${t.parcelCreated}: ${result.parcel.tracking_number}`);
       formElement.reset();
     } catch (error) {
@@ -586,7 +589,7 @@ export function DriverWorkspace({ token, language }: { token: string; language: 
           </form>
           {!activeShift && <p className="helper-copy">{t.intakeNeedsShift}</p>}
           {activeShift && intakeStations.length === 0 && <p className="helper-copy">{t.noIntakeStations}</p>}
-          {intakeResult && <p className="notice-card" role="status">{t.labelCode}: {intakeResult.label.barcode_value}</p>}
+          {intakeResult && <section className="info-card workflow-card label-preview-area"><div className="section-heading no-print"><p role="status">{t.labelCode}: {intakeResult.label.barcode_value}</p><button className="primary-button" type="button" onClick={() => window.print()}>{t.printLabel}</button></div><article className="parcel-print-label" dir="ltr"><strong>AL-RAMSHA</strong><img src={intakeResult.label.qr_data_url} alt={`QR code for ${intakeResult.parcel.tracking_number}`} /><h3>{intakeResult.parcel.tracking_number}</h3><p>{intakeResult.label.barcode_value}</p></article></section>}
         </div>
       </section>
       <section className="schedule-section">
