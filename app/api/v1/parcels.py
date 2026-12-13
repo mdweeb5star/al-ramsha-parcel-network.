@@ -18,6 +18,8 @@ from app.schemas.operations import RecipientPickupQRRead
 from app.schemas.parcels import (
     CustomerCreate,
     CustomerRead,
+    CustomerShippingQuoteRead,
+    CustomerShippingQuoteRequest,
     MerchantBulkParcelCreate,
     MerchantBulkParcelRead,
     MerchantParcelListItem,
@@ -32,8 +34,25 @@ from app.schemas.parcels import (
 )
 from app.services.operations import issue_recipient_pickup_qr
 from app.services.parcels import create_parcel, ensure_station_scope, transition_parcel
+from app.services.pricing import quote_customer_shipping
 
 router = APIRouter(tags=["customers", "parcels"])
+
+
+@router.post(
+    "/customers/me/shipping-quotes",
+    response_model=CustomerShippingQuoteRead,
+    tags=["customers"],
+    summary="Quote an individual parcel route from the active city/zone rate table",
+)
+def create_customer_shipping_quote(
+    payload: CustomerShippingQuoteRequest,
+    db: Session = Depends(get_db),
+    user: User = Depends(require_permission("customer.self.read")),
+):
+    if user.customer_id is None:
+        raise HTTPException(status_code=403, detail="customer_account_not_linked")
+    return quote_customer_shipping(db, payload.origin_zone_id, payload.destination_zone_id)
 
 
 @router.get("/customers/me/parcels", response_model=CustomerParcelPage, tags=["customers"])

@@ -41,6 +41,7 @@ from app.schemas.network import (
     MerchantCreate,
     MerchantRead,
     MerchantUserAssign,
+    PublicRateZoneRead,
     ScheduleCreate,
     ScheduleRead,
     StationCreate,
@@ -89,6 +90,29 @@ def list_zones(
             select(ServiceZone).where(ServiceZone.city_id == city_id).order_by(ServiceZone.code)
         )
     )
+
+
+@router.get("/public/service-zones", response_model=list[PublicRateZoneRead], tags=["network"])
+def list_public_service_zones(db: Session = Depends(get_db)):
+    """List active bilingual service zones for customer rate lookup."""
+    rows = db.execute(
+        select(ServiceZone, ServiceCity)
+        .join(ServiceCity, ServiceCity.id == ServiceZone.city_id)
+        .where(ServiceZone.is_active.is_(True), ServiceCity.is_active.is_(True))
+        .order_by(ServiceCity.code, ServiceZone.code)
+    )
+    return [
+        {
+            "id": zone.id,
+            "city_code": city.code,
+            "city_name_en": city.name_en,
+            "city_name_ar": city.name_ar,
+            "zone_code": zone.code,
+            "zone_name_en": zone.name_en,
+            "zone_name_ar": zone.name_ar,
+        }
+        for zone, city in rows
+    ]
 
 
 @router.post(

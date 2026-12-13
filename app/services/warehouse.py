@@ -10,6 +10,7 @@ from sqlalchemy.orm.exc import StaleDataError
 from app.models.identity import Station, User
 from app.models.operations import StationSession, StationSessionScan
 from app.models.parcel import Parcel, ParcelStatus
+from app.models.support import SupportMessage, SupportTicket
 from app.models.warehouse import (
     CollectionBatch,
     CollectionBatchItem,
@@ -501,6 +502,7 @@ def summarize_manifest(db: Session, user: User, manifest_id: UUID) -> dict:
         "dispatched_by": manifest.dispatched_by,
         "received_at": manifest.received_at,
         "received_by": manifest.received_by,
+        "variance_ticket_id": manifest.variance_ticket_id,
         "expected_tracking_numbers": sorted(
             db.get(Parcel, parcel_id).tracking_number for parcel_id in expected_ids
         ),
@@ -517,3 +519,54 @@ def summarize_manifest(db: Session, user: User, manifest_id: UUID) -> dict:
             db.get(Parcel, parcel_id).tracking_number for parcel_id in damaged_ids
         ),
     }
+
+
+def escalate_manifest_variances(db: Session, user: User, manifest_id: UUID) -> SupportTicket:
+    """Create an urgent manager-queue ticket for recorded operational variances only."""
+    manifest = db.get(WarehouseManifest, manifest_id)
+    if manifest is None:
+        raise HTTPException(status_code=404, detail="manifest_not_found")
+    ensure_station_scope(user, (manifest.source_station_id, manifest.destination_station_id))
+    if manifest.variance_ticket_id is not None:
+        ticket = db.get(SupportTicket, manifest.variance_ticket_id)
+        if ticket is not None:
+            return ticket
+
+    variances = list(
+        db.scalars(select(ManifestVariance).where(ManifestVariance.manifest_id == manifest_id))
+    )
+    scans = list(db.scalars(select(WarehouseScan).where(WarehouseScan.manifest_id == manifest_id)))
+    lines = [f"{v.kind}: {db.get(Parcel, v.parcel_id).tracking_number}" for v in variances]
+    lines.extend(
+        f"damaged: {db.get(Parcel, scan.parcel_id).tracking_number}"
+        for scan in scans
+        if scan.condition == "damaged"
+    )
+    if not lines:
+        raise HTTPException(status_code=409, detail="manifest_has_no_variances")
+
+    ticket = SupportTicket(
+        requester_id=user.id,
+        subject=f"Warehouse variance: {manifest.code}"[:160],
+        priority="urgent",
+        status="open",
+        escalated_at=datetime.now(UTC),
+    )
+    ticket.messages.append(
+        SupportMessage(
+            author_id=user.id,
+            body=(
+                f"Manifest {manifest.code} variance escalation. Source station "
+                f"{manifest.source_station_id}; destination station "
+                f"{manifest.destination_station_id}.\n"
+                "Recorded items:\n- " + "\n- ".join(sorted(set(lines)))
+                + "\nOperational follow-up only; no financial adjustment is authorized."
+            )[:5000],
+        )
+    )
+    db.add(ticket)
+    db.flush()
+    manifest.variance_ticket_id = ticket.id
+    db.commit()
+    db.refresh(ticket)
+    return ticket

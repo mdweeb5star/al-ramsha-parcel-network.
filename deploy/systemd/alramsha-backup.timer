@@ -1,0 +1,11 @@
+[Unit]
+Description=Run the encrypted Al-Ramsha backup daily
+
+[Timer]
+OnCalendar=*-*-* 02:10:00 Africa/Tripoli
+Persistent=true
+RandomizedDelaySec=10m
+Unit=alramsha-backup.service
+
+[Install]
+WantedBy=timers.target

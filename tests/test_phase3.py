@@ -17,6 +17,7 @@ def test_collection_sort_dispatch_receiving_and_manifest_variance(client, db_ses
         "warehouse.sort",
         "manifest.manage",
         "manifest.read",
+        "support.ticket.manage",
     ]
     permissions = [Permission(key=key, description=key) for key in permission_keys]
     role = Role(key="warehouse_test_admin", name="Warehouse Test Admin", permissions=permissions)
@@ -207,3 +208,21 @@ def test_collection_sort_dispatch_receiving_and_manifest_variance(client, db_ses
     assert result["missing_tracking_numbers"] == [parcels[1]["tracking_number"]]
     assert result["extra_tracking_numbers"] == [extra["tracking_number"]]
     assert result["damaged_tracking_numbers"] == [extra["tracking_number"]]
+    escalation = client.post(
+        f"/api/v1/warehouse/manifests/{manifest['id']}/escalate-variances",
+        headers=headers,
+    )
+    assert escalation.status_code == 201
+    escalation_body = escalation.json()
+    assert escalation_body["priority"] == "urgent"
+    assert escalation_body["status"] == "open"
+    repeat = client.post(
+        f"/api/v1/warehouse/manifests/{manifest['id']}/escalate-variances",
+        headers=headers,
+    )
+    assert repeat.status_code == 201
+    assert repeat.json()["ticket_id"] == escalation_body["ticket_id"]
+    ticket_list = client.get("/api/v1/support/tickets", headers=headers)
+    assert ticket_list.status_code == 200
+    assert any(t["id"] == escalation_body["ticket_id"] for t in ticket_list.json())
+    assert "no financial adjustment" in ticket_list.json()[0]["messages"][0]["body"]

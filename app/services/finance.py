@@ -30,7 +30,7 @@ from app.models.finance import (
     SubscriptionUsage,
 )
 from app.models.identity import User
-from app.models.network import Merchant
+from app.models.network import Merchant, ServiceCity, ServiceZone
 from app.models.parcel import Parcel
 from app.schemas.finance import (
     CashHandoverCreate,
@@ -114,6 +114,58 @@ def activate_configuration(db: Session, user: User, config_id: uuid.UUID, expect
             or row.value.get("recipient_collection") != "at_door"
         ):
             raise HTTPException(422, "invalid_home_delivery_fee_configuration")
+    if row.key == "customer_shipping_rates":
+        rates = row.value.get("rates") if isinstance(row.value, dict) else None
+        if (
+            not isinstance(rates, list)
+            or not rates
+            or row.value.get("currency") != "LYD"
+        ):
+            raise HTTPException(422, "invalid_customer_shipping_rate_configuration")
+        seen_routes: set[tuple[str, str, str, str]] = set()
+        for rate in rates:
+            if not isinstance(rate, dict):
+                raise HTTPException(422, "invalid_customer_shipping_rate_configuration")
+            origin_city = str(rate.get("origin_city_code", "")).strip().upper()
+            origin_zone = str(rate.get("origin_zone_code", "")).strip().upper()
+            destination_city = str(rate.get("destination_city_code", "")).strip().upper()
+            destination_zone = str(rate.get("destination_zone_code", "")).strip().upper()
+            route = (origin_city, origin_zone, destination_city, destination_zone)
+            try:
+                amount_dinars = Decimal(str(rate["amount_dinars"]))
+            except (KeyError, InvalidOperation, TypeError):
+                raise HTTPException(422, "invalid_customer_shipping_rate_configuration") from None
+            if (
+                not all(route)
+                or route in seen_routes
+                or not amount_dinars.is_finite()
+                or amount_dinars <= 0
+                or amount_dinars.as_tuple().exponent < -3
+            ):
+                raise HTTPException(422, "invalid_customer_shipping_rate_configuration")
+            seen_routes.add(route)
+            origin_exists = db.scalar(
+                select(ServiceZone.id)
+                .join(ServiceCity, ServiceCity.id == ServiceZone.city_id)
+                .where(
+                    ServiceCity.code == origin_city,
+                    ServiceCity.is_active.is_(True),
+                    ServiceZone.code == origin_zone,
+                    ServiceZone.is_active.is_(True),
+                )
+            )
+            destination_exists = db.scalar(
+                select(ServiceZone.id)
+                .join(ServiceCity, ServiceCity.id == ServiceZone.city_id)
+                .where(
+                    ServiceCity.code == destination_city,
+                    ServiceCity.is_active.is_(True),
+                    ServiceZone.code == destination_zone,
+                    ServiceZone.is_active.is_(True),
+                )
+            )
+            if origin_exists is None or destination_exists is None:
+                raise HTTPException(422, "customer_shipping_rate_route_not_found")
     account_type = (
         "revenue"
         if row.key in {"subscription_revenue_accounts", "home_delivery_revenue_accounts"}

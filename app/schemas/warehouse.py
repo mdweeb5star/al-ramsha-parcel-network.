@@ -123,6 +123,15 @@ class ManifestSummary(ManifestRead):
     missing_tracking_numbers: list[str]
     extra_tracking_numbers: list[str]
     damaged_tracking_numbers: list[str]
+    variance_ticket_id: UUID | None = None
+
+
+class ManifestVarianceEscalationRead(BaseModel):
+    manifest_id: UUID
+    ticket_id: UUID
+    status: str
+    priority: str
+    created_at: datetime
 
 
 class WarehouseInventoryItem(BaseModel):

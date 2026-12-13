@@ -102,6 +102,9 @@ class WarehouseManifest(Base):
     received_by: Mapped[uuid.UUID | None] = mapped_column(
         Uuid(as_uuid=True), ForeignKey("users.id", ondelete="RESTRICT")
     )
+    variance_ticket_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("support_tickets.id", ondelete="SET NULL")
+    )
     __mapper_args__ = {"version_id_col": version, "version_id_generator": False}
     items: Mapped[list["WarehouseManifestItem"]] = relationship(back_populates="manifest")
     containers: Mapped[list["DispatchContainer"]] = relationship(back_populates="manifest")

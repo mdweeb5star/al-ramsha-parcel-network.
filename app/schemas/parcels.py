@@ -21,6 +21,25 @@ class CustomerRead(CustomerCreate):
     created_at: datetime
 
 
+class CustomerShippingQuoteRequest(BaseModel):
+    origin_zone_id: UUID
+    destination_zone_id: UUID
+
+
+class CustomerShippingQuoteRead(BaseModel):
+    origin_city_code: str
+    origin_zone_code: str
+    origin_zone_name_en: str
+    origin_zone_name_ar: str | None
+    destination_city_code: str
+    destination_zone_code: str
+    destination_zone_name_en: str
+    destination_zone_name_ar: str | None
+    amount_minor: int
+    currency: Literal["LYD"]
+    rate_configuration_version: int
+
+
 class ParcelCreate(BaseModel):
     tracking_number: str | None = Field(default=None, min_length=1, max_length=64)
     merchant_id: UUID | None = None

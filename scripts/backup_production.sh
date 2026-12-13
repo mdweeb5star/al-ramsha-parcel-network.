@@ -57,6 +57,6 @@ docker run --rm --volumes-from "$proxy_container" -v "$work_dir:/backup" alpine:
   cd "$work_dir"
   restic backup database.dump private-media.tar caddy-state.tar --tag alramsha --tag production
 )
-restic forget --tag alramsha --keep-daily 14 --keep-weekly 8 --keep-monthly 12 --prune
+restic forget --tag alramsha --keep-daily 30 --prune
 restic check --read-data-subset=5%
 echo "Encrypted backup completed and repository check passed: $RESTIC_REPOSITORY"

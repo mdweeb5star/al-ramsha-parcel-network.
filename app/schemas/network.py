@@ -30,6 +30,16 @@ class ZoneRead(ZoneCreate):
     is_active: bool
 
 
+class PublicRateZoneRead(BaseModel):
+    id: UUID
+    city_code: str
+    city_name_en: str
+    city_name_ar: str | None
+    zone_code: str
+    zone_name_en: str
+    zone_name_ar: str | None
+
+
 class StationCreate(BaseModel):
     code: str = Field(min_length=1, max_length=40)
     name: str = Field(min_length=1, max_length=160)

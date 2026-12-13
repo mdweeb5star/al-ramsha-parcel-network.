@@ -9,6 +9,7 @@ from app.db.session import get_db
 from app.models.identity import Station, User
 from app.models.network import ServiceZone
 from app.models.parcel import Parcel, ParcelStatus
+from app.models.warehouse import WarehouseManifest
 from app.schemas.parcels import ParcelRead
 from app.schemas.warehouse import (
     CollectionBatchCreate,
@@ -26,6 +27,7 @@ from app.schemas.warehouse import (
     ManifestRead,
     ManifestReceiptScan,
     ManifestSummary,
+    ManifestVarianceEscalationRead,
     SortScan,
     WarehouseInventoryPage,
 )
@@ -43,6 +45,7 @@ from app.services.warehouse import (
     create_collection_batch,
     create_manifest,
     dispatch_manifest,
+    escalate_manifest_variances,
     receive_local_parcel,
     receive_manifest_parcel,
     scan_collection_batch,
@@ -164,6 +167,27 @@ def read_manifest(
     user: User = Depends(require_permission("manifest.read")),
 ):
     return summarize_manifest(db, user, manifest_id)
+
+
+@router.post(
+    "/manifests/{manifest_id}/escalate-variances",
+    response_model=ManifestVarianceEscalationRead,
+    status_code=status.HTTP_201_CREATED,
+)
+def escalate_warehouse_variances(
+    manifest_id: UUID,
+    db: Session = Depends(get_db),
+    user: User = Depends(require_permission("manifest.manage")),
+):
+    ticket = escalate_manifest_variances(db, user, manifest_id)
+    manifest = db.get(WarehouseManifest, manifest_id)
+    return {
+        "manifest_id": manifest.id,
+        "ticket_id": ticket.id,
+        "status": ticket.status,
+        "priority": ticket.priority,
+        "created_at": ticket.created_at,
+    }
 
 
 @router.post(
