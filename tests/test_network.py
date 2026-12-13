@@ -343,13 +343,16 @@ def test_merchant_parcel_label_and_tenant_isolation(client, db_session):
     )
     parcel_read = Permission(key="parcel.read", description="Read parcels")
     parcel_create = Permission(key="parcel.create", description="Create parcels")
+    customer_create = Permission(key="customer.create", description="Create customers")
+    customer_read = Permission(key="customer.read", description="Read merchant customers")
     seller_role = Role(
         key="merchant_user_test",
         name="Merchant User",
         permissions=[
             parcel_create,
             parcel_read,
-            Permission(key="customer.create", description="Create customers"),
+            customer_create,
+            customer_read,
         ],
     )
     seller = User(
@@ -369,6 +372,7 @@ def test_merchant_parcel_label_and_tenant_isolation(client, db_session):
                 permissions=[
                     parcel_read,
                     parcel_create,
+                    customer_read,
                 ],
             )
         ],
@@ -396,6 +400,17 @@ def test_merchant_parcel_label_and_tenant_isolation(client, db_session):
     seller_identity = client.get("/api/v1/auth/me", headers=seller_headers)
     assert seller_identity.status_code == 200, seller_identity.text
     assert seller_identity.json()["merchant_ids"] == [merchant["id"]]
+    merchant_stations = client.get(
+        f"/api/v1/merchants/{merchant['id']}/stations", headers=seller_headers
+    )
+    assert merchant_stations.status_code == 200
+    assert merchant_stations.json() == []
+    assert (
+        client.get(
+            f"/api/v1/merchants/{merchant['id']}/stations", headers=outsider_headers
+        ).status_code
+        == 404
+    )
     today = datetime.now(UTC).date()
     plan = SubscriptionPlan(
         code="TEST-MERCHANT-PLAN",
@@ -436,12 +451,53 @@ def test_merchant_parcel_label_and_tenant_isolation(client, db_session):
     assert client.get(summary_url, headers=outsider_headers).status_code == 404
     sender = client.post("/api/v1/customers", json={"name": "Sender"}, headers=manager_headers)
     assert sender.status_code == 403
-    sender = client.post(
-        "/api/v1/customers", json={"name": "Sender"}, headers=seller_headers
-    ).json()
+    sender_response = client.post(
+        f"/api/v1/merchants/{merchant['id']}/customers",
+        json={"name": "Sender", "phone": "0911111111"},
+        headers=seller_headers,
+    )
+    assert sender_response.status_code == 201, sender_response.text
+    sender = sender_response.json()
     recipient = client.post(
-        "/api/v1/customers", json={"name": "Recipient"}, headers=seller_headers
+        f"/api/v1/merchants/{merchant['id']}/customers",
+        json={"name": "Recipient", "phone": "0922222222"},
+        headers=seller_headers,
     ).json()
+    merchant_customers = client.get(
+        f"/api/v1/merchants/{merchant['id']}/customers", headers=seller_headers
+    )
+    assert merchant_customers.status_code == 200
+    assert merchant_customers.json()["total"] == 2
+    assert {row["id"] for row in merchant_customers.json()["items"]} == {
+        sender["id"],
+        recipient["id"],
+    }
+    assert (
+        client.get(
+            f"/api/v1/merchants/{merchant['id']}/customers", headers=outsider_headers
+        ).status_code
+        == 404
+    )
+    unlinked_customer = client.post(
+        "/api/v1/customers", json={"name": "Unlinked contact"}, headers=seller_headers
+    ).json()
+    visible_customers = client.get("/api/v1/customers", headers=seller_headers)
+    assert visible_customers.status_code == 200
+    assert {row["id"] for row in visible_customers.json()} == {sender["id"], recipient["id"]}
+    assert client.get("/api/v1/customers", headers=outsider_headers).json() == []
+    unlinked_parcel = client.post(
+        "/api/v1/parcels",
+        json={
+            "merchant_id": merchant["id"],
+            "sender_id": unlinked_customer["id"],
+            "recipient_id": recipient["id"],
+            "origin_station_id": str(origin.id),
+            "destination_station_id": str(destination.id),
+        },
+        headers=seller_headers,
+    )
+    assert unlinked_parcel.status_code == 404
+    assert unlinked_parcel.json()["detail"] == "merchant_customer_not_found"
     parcel = client.post(
         "/api/v1/parcels",
         json={

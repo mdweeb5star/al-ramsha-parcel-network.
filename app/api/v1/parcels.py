@@ -9,7 +9,7 @@ from app.api.dependencies import get_current_user
 from app.core.permissions import require_permission
 from app.db.session import get_db
 from app.models.identity import User
-from app.models.network import merchant_users
+from app.models.network import merchant_customer_links, merchant_users
 from app.models.parcel import Customer, Parcel, ParcelEvent
 from app.schemas.operations import RecipientPickupQRRead
 from app.schemas.parcels import (
@@ -139,10 +139,25 @@ def list_customers(
     offset: int = Query(default=0, ge=0),
     limit: int = Query(default=50, ge=1, le=100),
     db: Session = Depends(get_db),
-    _user: User = Depends(require_permission("customer.read")),
+    user: User = Depends(require_permission("customer.read")),
 ):
+    permission_keys = {permission.key for role in user.roles for permission in role.permissions}
+    query = select(Customer)
+    if "merchant.manage" not in permission_keys:
+        query = (
+            query.join(
+                merchant_customer_links,
+                merchant_customer_links.c.customer_id == Customer.id,
+            )
+            .join(
+                merchant_users,
+                merchant_users.c.merchant_id == merchant_customer_links.c.merchant_id,
+            )
+            .where(merchant_users.c.user_id == user.id)
+            .distinct()
+        )
     return list(
-        db.scalars(select(Customer).order_by(Customer.created_at).offset(offset).limit(limit))
+        db.scalars(query.order_by(Customer.created_at).offset(offset).limit(limit))
     )
 
 

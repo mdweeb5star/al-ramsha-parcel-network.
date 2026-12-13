@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy.orm.exc import StaleDataError
 
 from app.models.identity import User
-from app.models.network import Merchant, ServiceZone, merchant_users
+from app.models.network import Merchant, ServiceZone, merchant_customer_links, merchant_users
 from app.models.parcel import (
     Customer,
     Parcel,
@@ -81,6 +81,19 @@ def create_parcel(
         )
         if "merchant.manage" not in permission_keys and not is_member:
             raise HTTPException(status_code=404, detail="merchant_not_found")
+        if "merchant.manage" not in permission_keys:
+            linked_customer_ids = set(
+                db.scalars(
+                    select(merchant_customer_links.c.customer_id).where(
+                        merchant_customer_links.c.merchant_id == merchant.id,
+                        merchant_customer_links.c.customer_id.in_(
+                            [payload.sender_id, payload.recipient_id]
+                        ),
+                    )
+                )
+            )
+            if linked_customer_ids != {payload.sender_id, payload.recipient_id}:
+                raise HTTPException(status_code=404, detail="merchant_customer_not_found")
     if (
         data["destination_zone_id"] is not None
         and db.get(ServiceZone, data["destination_zone_id"]) is None

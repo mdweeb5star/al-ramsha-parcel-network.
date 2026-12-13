@@ -39,6 +39,23 @@ merchant_users = Table(
     ),
 )
 
+merchant_customer_links = Table(
+    "merchant_customer_links",
+    Base.metadata,
+    Column(
+        "merchant_id",
+        Uuid(as_uuid=True),
+        ForeignKey("merchants.id", ondelete="CASCADE"),
+        primary_key=True,
+    ),
+    Column(
+        "customer_id",
+        Uuid(as_uuid=True),
+        ForeignKey("customers.id", ondelete="CASCADE"),
+        primary_key=True,
+    ),
+)
+
 
 class ServiceCity(Base):
     __tablename__ = "service_cities"

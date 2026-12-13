@@ -1,7 +1,7 @@
 from datetime import UTC, datetime
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -25,8 +25,10 @@ from app.models.network import (
     ServiceZone,
     StationSchedule,
     Vehicle,
+    merchant_customer_links,
     merchant_users,
 )
+from app.models.parcel import Customer
 from app.schemas.network import (
     CityCreate,
     CityRead,
@@ -48,6 +50,7 @@ from app.schemas.network import (
     ZoneCreate,
     ZoneRead,
 )
+from app.schemas.parcels import CustomerCreate, CustomerRead, MerchantCustomerPageRead
 
 router = APIRouter()
 
@@ -235,6 +238,7 @@ def merchant_account_summary(
         .order_by(MerchantSubscription.starts_on.desc(), MerchantSubscription.created_at.desc())
         .limit(1)
     )
+
     if subscription is None:
         return MerchantAccountSummaryRead(
             merchant_id=merchant_id, subscription=None, current_month_usage=0, invoices=[]
@@ -279,6 +283,95 @@ def merchant_account_summary(
         current_month_usage=usage,
         invoices=invoices,
     )
+
+
+def _require_merchant_access(db: Session, user: User, merchant_id: UUID) -> None:
+    if db.get(Merchant, merchant_id) is None:
+        raise HTTPException(status_code=404, detail="merchant_not_found")
+    permission_keys = {permission.key for role in user.roles for permission in role.permissions}
+    if "merchant.manage" not in permission_keys and db.execute(
+        select(merchant_users.c.user_id).where(
+            merchant_users.c.merchant_id == merchant_id,
+            merchant_users.c.user_id == user.id,
+        )
+    ).first() is None:
+        raise HTTPException(status_code=404, detail="merchant_not_found")
+
+
+@router.get(
+    "/merchants/{merchant_id}/stations",
+    response_model=list[StationRead],
+    tags=["merchants", "network"],
+)
+def list_merchant_stations(
+    merchant_id: UUID,
+    db: Session = Depends(get_db),
+    user: User = Depends(require_permission("parcel.create")),
+):
+    _require_merchant_access(db, user, merchant_id)
+    return [
+        _station_read(station, profile)
+        for station, profile in db.execute(
+            select(Station, MobileStationProfile)
+            .join(MobileStationProfile)
+            .where(Station.is_active.is_(True), MobileStationProfile.is_active.is_(True))
+            .order_by(Station.code)
+        ).all()
+    ]
+
+
+@router.get(
+    "/merchants/{merchant_id}/customers",
+    response_model=MerchantCustomerPageRead,
+    tags=["merchants", "customers"],
+)
+def list_merchant_customers(
+    merchant_id: UUID,
+    offset: int = Query(default=0, ge=0),
+    limit: int = Query(default=50, ge=1, le=100),
+    db: Session = Depends(get_db),
+    user: User = Depends(require_permission("customer.read")),
+):
+    _require_merchant_access(db, user, merchant_id)
+    base_query = (
+        select(Customer)
+        .join(merchant_customer_links, merchant_customer_links.c.customer_id == Customer.id)
+        .where(merchant_customer_links.c.merchant_id == merchant_id)
+    )
+    total = db.scalar(select(func.count()).select_from(base_query.subquery())) or 0
+    items = list(
+        db.scalars(
+            base_query.order_by(Customer.name, Customer.id).offset(offset).limit(limit)
+        )
+    )
+    return MerchantCustomerPageRead(items=items, total=total, offset=offset, limit=limit)
+
+
+@router.post(
+    "/merchants/{merchant_id}/customers",
+    response_model=CustomerRead,
+    status_code=status.HTTP_201_CREATED,
+    tags=["merchants", "customers"],
+)
+def create_merchant_customer(
+    merchant_id: UUID,
+    payload: CustomerCreate,
+    db: Session = Depends(get_db),
+    user: User = Depends(require_permission("customer.create")),
+):
+    _require_merchant_access(db, user, merchant_id)
+    customer = Customer(**payload.model_dump())
+    db.add(customer)
+    db.flush()
+    db.execute(
+        merchant_customer_links.insert().values(
+            merchant_id=merchant_id,
+            customer_id=customer.id,
+        )
+    )
+    db.commit()
+    db.refresh(customer)
+    return customer
 
 
 @router.post(

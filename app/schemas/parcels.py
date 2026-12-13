@@ -67,6 +67,13 @@ class MerchantParcelListRead(BaseModel):
     limit: int
 
 
+class MerchantCustomerPageRead(BaseModel):
+    items: list[CustomerRead]
+    total: int
+    offset: int
+    limit: int
+
+
 class ParcelItemInput(BaseModel):
     description: str = Field(min_length=1, max_length=300)
     quantity: int = Field(default=1, ge=1, le=10000)
