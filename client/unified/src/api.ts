@@ -211,6 +211,14 @@ export function resetPassword(token: string, newPassword: string): Promise<{ mes
   return publicApiPost("/auth/password-reset/confirm", { token, new_password: newPassword });
 }
 
+export function changePassword(token: string, currentPassword: string, newPassword: string): Promise<{ message: string }> {
+  return apiRequest("/auth/password/change", token, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ current_password: currentPassword, new_password: newPassword }),
+  });
+}
+
 export async function signIn(identifier: string, password: string): Promise<string> {
   const body = new URLSearchParams({ username: identifier, password });
   const response = await fetch(`${apiBase}/auth/token`, {

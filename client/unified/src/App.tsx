@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { readIdentity, requestPasswordReset, resetPassword, signIn, type Identity } from "./api";
+import { changePassword, readIdentity, requestPasswordReset, resetPassword, signIn, type Identity } from "./api";
 import { DriverWorkspace } from "./features/driver/DriverWorkspace";
 import { OtherWorkspace } from "./features/workspaces/OtherWorkspaces";
 
@@ -46,6 +46,11 @@ const copy = {
     invalidCredentials: "The email/phone number or password is incorrect.",
     requestFailed: "Could not connect to Al-Ramsha. Check the API address and try again.",
     selectRole: "No workspace is assigned to this account. Contact an administrator.",
+    changePassword: "Change password",
+    currentPassword: "Current password",
+    passwordChanged: "Password changed. Sign in again with your new password.",
+    passwordChangeFailed: "Could not change the password. Check your current password and try again.",
+    cancelPasswordChange: "Cancel",
   },
   ar: {
     brand: "الرمشة",
@@ -87,6 +92,11 @@ const copy = {
     invalidCredentials: "البريد الإلكتروني أو رقم الهاتف أو كلمة المرور غير صحيحة.",
     requestFailed: "تعذر الاتصال بالرمشة. تحقق من عنوان API ثم أعد المحاولة.",
     selectRole: "لا توجد مساحة عمل مرتبطة بهذا الحساب. تواصل مع المسؤول.",
+    changePassword: "تغيير كلمة المرور",
+    currentPassword: "كلمة المرور الحالية",
+    passwordChanged: "تم تغيير كلمة المرور. سجل الدخول مجدداً بكلمة المرور الجديدة.",
+    passwordChangeFailed: "تعذر تغيير كلمة المرور. تحقق من كلمة المرور الحالية ثم حاول مجدداً.",
+    cancelPasswordChange: "إلغاء",
   },
 } satisfies Record<Language, Record<string, string>>;
 
@@ -105,6 +115,8 @@ export default function App() {
   const [token, setToken] = useState<string | null>(null);
   const [identity, setIdentity] = useState<Identity | null>(null);
   const [workspace, setWorkspace] = useState<string | null>(null);
+  const [showPasswordChange, setShowPasswordChange] = useState(false);
+  const [loginNotice, setLoginNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const t = copy[language];
@@ -117,6 +129,7 @@ export default function App() {
   async function submitLogin(email: string, password: string) {
     setBusy(true);
     setError(null);
+    setLoginNotice(null);
     try {
       const accessToken = await signIn(email, password);
       const user = await readIdentity(accessToken);
@@ -135,7 +148,16 @@ export default function App() {
     setToken(null);
     setIdentity(null);
     setWorkspace(null);
+    setShowPasswordChange(false);
     setError(null);
+  }
+
+  async function submitPasswordChange(currentPassword: string, newPassword: string) {
+    if (!token) return;
+    await changePassword(token, currentPassword, newPassword);
+    setLoginNotice(t.passwordChanged);
+    setShowPasswordChange(false);
+    signOut();
   }
 
   if (!token || !identity) {
@@ -145,6 +167,7 @@ export default function App() {
         setLanguage={setLanguage}
         busy={busy}
         error={error}
+        notice={loginNotice}
         onSubmit={submitLogin}
       />
     );
@@ -162,11 +185,16 @@ export default function App() {
         </div>
         <div className="topbar-actions">
           <LanguageToggle language={language} setLanguage={setLanguage} />
+          <button className="text-button" onClick={() => setShowPasswordChange(true)}>{t.changePassword}</button>
           <button className="text-button" onClick={signOut}>{t.signOut}</button>
         </div>
       </header>
 
-      {identity.workspaces.length === 0 ? (
+      {showPasswordChange ? (
+        <main className="content narrow">
+          <PasswordChangeForm language={language} onSubmit={submitPasswordChange} onCancel={() => setShowPasswordChange(false)} />
+        </main>
+      ) : identity.workspaces.length === 0 ? (
         <main className="content narrow"><div className="notice-card">{t.selectRole}</div></main>
       ) : workspace === null ? (
         <main className="content">
@@ -201,12 +229,14 @@ function LoginPage({
   setLanguage,
   busy,
   error,
+  notice,
   onSubmit,
 }: {
   language: Language;
   setLanguage: (language: Language) => void;
   busy: boolean;
   error: string | null;
+  notice: string | null;
   onSubmit: (email: string, password: string) => Promise<void>;
 }) {
   const t = copy[language];
@@ -317,6 +347,7 @@ function LoginPage({
               <input type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
             </label>
             {error && <p className="form-error" role="alert">{error}</p>}
+            {notice && <p className="success-message" role="status">{notice}</p>}
             {resetNotice && <p className="success-message" role="status">{resetNotice}</p>}
             <button className="primary-button" type="submit" disabled={busy}>
               {busy ? t.signingIn : t.continue}
@@ -357,6 +388,51 @@ function LoginPage({
       </section>
     </main>
   );
+}
+
+function PasswordChangeForm({
+  language,
+  onSubmit,
+  onCancel,
+}: {
+  language: Language;
+  onSubmit: (currentPassword: string, newPassword: string) => Promise<void>;
+  onCancel: () => void;
+}) {
+  const t = copy[language];
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError(null);
+    if (newPassword !== confirmPassword) {
+      setError(t.passwordsDoNotMatch);
+      return;
+    }
+    setBusy(true);
+    try {
+      await onSubmit(currentPassword, newPassword);
+    } catch {
+      setError(t.passwordChangeFailed);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return <section className="login-form-wrap account-password-panel">
+    <p className="eyebrow">{t.brand}</p>
+    <h2>{t.changePassword}</h2>
+    <form onSubmit={(event) => void submit(event)}>
+      <label><span>{t.currentPassword}</span><input type="password" autoComplete="current-password" required value={currentPassword} onChange={(event) => setCurrentPassword(event.target.value)} /></label>
+      <label><span>{t.newPassword}</span><input type="password" autoComplete="new-password" minLength={12} maxLength={128} required value={newPassword} onChange={(event) => setNewPassword(event.target.value)} /></label>
+      <label><span>{t.confirmPassword}</span><input type="password" autoComplete="new-password" minLength={12} maxLength={128} required value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} /></label>
+      {error && <p className="form-error" role="alert">{error}</p>}
+      <button className="primary-button" type="submit" disabled={busy}>{busy ? t.resettingPassword : t.changePassword}</button>
+      <button className="text-button login-reset-link" type="button" onClick={onCancel}>{t.cancelPasswordChange}</button>
+    </form>
+  </section>;
 }
 
 function LanguageToggle({ language, setLanguage }: { language: Language; setLanguage: (language: Language) => void }) {

@@ -1,7 +1,7 @@
-from datetime import UTC, datetime, timedelta
-from hashlib import sha256
 import logging
 import re
+from datetime import UTC, datetime, timedelta
+from hashlib import sha256
 from secrets import token_urlsafe
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -17,6 +17,7 @@ from app.db.session import get_db
 from app.models.identity import PasswordResetToken, User
 from app.models.network import DriverProfile
 from app.schemas.auth import (
+    PasswordChange,
     PasswordResetConfirm,
     PasswordResetRequest,
     PasswordResetRequestRead,
@@ -76,7 +77,9 @@ def _find_driver_by_phone(db: Session, phone_number: str) -> User | None:
 )
 def issue_token(form: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(get_db)):
     if "@" in form.username:
-        user = db.scalar(select(User).where(func.lower(User.email) == form.username.strip().lower()))
+        user = db.scalar(
+            select(User).where(func.lower(User.email) == form.username.strip().lower())
+        )
     else:
         user = _find_driver_by_phone(db, form.username)
     if user is None or not user.is_active or not verify_password(form.password, user.password_hash):
@@ -207,3 +210,27 @@ def read_me(user: User = Depends(get_current_user)):
         "roles": role_keys,
         "workspaces": workspaces_for_roles(role_keys),
     }
+
+
+@router.post("/password/change", summary="Change the signed-in user's password")
+def change_password(
+    payload: PasswordChange,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    if not verify_password(payload.current_password, user.password_hash):
+        raise HTTPException(status_code=400, detail="current_password_incorrect")
+    if verify_password(payload.new_password, user.password_hash):
+        raise HTTPException(status_code=400, detail="new_password_must_be_different")
+    user.password_hash = hash_password(payload.new_password)
+    user.password_version += 1
+    db.execute(
+        update(PasswordResetToken)
+        .where(
+            PasswordResetToken.user_id == user.id,
+            PasswordResetToken.used_at.is_(None),
+        )
+        .values(used_at=datetime.now(UTC))
+    )
+    db.commit()
+    return {"message": "password_changed_sign_in_again"}

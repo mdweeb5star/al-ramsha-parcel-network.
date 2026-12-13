@@ -67,6 +67,45 @@ def test_invalid_credentials_and_inactive_user_are_rejected(client, db_session):
     )
 
 
+def test_password_change_requires_current_password_and_revokes_existing_tokens(client, db_session):
+    user = User(
+        email="change-password@example.test",
+        full_name="Password Change",
+        password_hash=hash_password("old-password-long"),
+    )
+    db_session.add(user)
+    db_session.commit()
+    token = client.post(
+        "/api/v1/auth/token",
+        data={"username": user.email, "password": "old-password-long"},
+    ).json()["access_token"]
+    headers = {"Authorization": f"Bearer {token}"}
+
+    bad_current = client.post(
+        "/api/v1/auth/password/change",
+        json={"current_password": "wrong-password", "new_password": "new-password-long"},
+        headers=headers,
+    )
+    assert bad_current.status_code == 400
+    assert bad_current.json()["detail"] == "current_password_incorrect"
+
+    changed = client.post(
+        "/api/v1/auth/password/change",
+        json={"current_password": "old-password-long", "new_password": "new-password-long"},
+        headers=headers,
+    )
+    assert changed.status_code == 200
+    assert client.get("/api/v1/auth/me", headers=headers).status_code == 401
+    assert client.post(
+        "/api/v1/auth/token",
+        data={"username": user.email, "password": "old-password-long"},
+    ).status_code == 401
+    assert client.post(
+        "/api/v1/auth/token",
+        data={"username": user.email, "password": "new-password-long"},
+    ).status_code == 200
+
+
 def test_existing_token_is_rejected_after_user_is_deactivated(client, db_session):
     user = User(
         email="staff@example.test",

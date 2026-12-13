@@ -11,6 +11,13 @@
 
 ## Review notes
 
+### Current authentication update — 2026-12-13
+
+- Added `POST /api/v1/auth/password/change` for authenticated users. It verifies the current password, requires a different replacement with at least 12 characters, revokes existing access tokens by incrementing the password version, and invalidates pending reset links.
+- The unified web/PWA/Android shell now exposes a bilingual password-change form. After success, users must sign in again.
+- Verification: 10 Phase 1 tests and 43 backend tests pass on isolated SQLite; nine client tests pass and the TypeScript/Vite production build passes.
+- Login rate limiting, refresh/session management, and password-change audit events remain outstanding.
+
 - Automated API tests use isolated SQLite; the PostgreSQL migration evidence is from the user's run of revision `0001`. Revision `0002` has not yet been applied to PostgreSQL.
 - This workspace had no supplied original master specification or Git repository. The architecture baseline identifies assumptions and missing owner decisions in `AL-RAMSHA-MASTER-SPECIFICATION.md`.
 - The permission model is present and exercised, but initial user/role provisioning has no supported admin workflow yet. Do not expose the API as a production service until that workflow is added and reviewed.

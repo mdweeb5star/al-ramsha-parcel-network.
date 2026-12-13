@@ -27,7 +27,11 @@ class PasswordResetRequest(BaseModel):
 
     @model_validator(mode="after")
     def exactly_one_contact_identifier(self):
-        values = [value.strip() for value in (self.identifier, self.email) if value and value.strip()]
+        values = [
+            value.strip()
+            for value in (self.identifier, self.email)
+            if value and value.strip()
+        ]
         if len(values) != 1:
             raise ValueError("provide exactly one email address or phone number")
         if "@" in values[0] and not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", values[0]):
@@ -44,7 +48,13 @@ class PasswordResetConfirm(BaseModel):
     new_password: str = Field(min_length=12, max_length=128)
 
 
+class PasswordChange(BaseModel):
+    current_password: str = Field(min_length=1, max_length=128)
+    new_password: str = Field(min_length=12, max_length=128)
+
+
 class PasswordResetRequestRead(BaseModel):
     message: str = (
-        "If an account exists for that email or phone number, a password reset message will be sent."
+        "If an account exists for that email or phone number, "
+        "a password reset message will be sent."
     )
