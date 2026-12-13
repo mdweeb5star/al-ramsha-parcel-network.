@@ -101,6 +101,21 @@ export interface DriverParcel {
   destination_station_id: string;
 }
 
+export interface DriverParcelIntake {
+  client_event_id: string;
+  tracking_number?: string;
+  destination_station_id: string;
+  sender: { name: string; phone?: string; address_text?: string };
+  recipient: { name: string; phone?: string; address_text?: string };
+  special_handling_notes?: string;
+  items: { description: string; quantity: number }[];
+}
+
+export interface DriverParcelIntakeResult {
+  parcel: { id: string; tracking_number: string; status: string };
+  label: { tracking_number: string; barcode_value: string; qr_payload: string; created_at: string };
+}
+
 export interface StationSession {
   id: string;
   code: string;
@@ -264,6 +279,16 @@ export function endDriverShift(token: string, shift: DriverShift, clientEventId:
 
 export function lookupDriverParcel(token: string, trackingNumber: string): Promise<DriverParcel> {
   return apiRequest<DriverParcel>(`/drivers/me/parcels/${encodeURIComponent(trackingNumber)}`, token);
+}
+
+export function listDriverIntakeStations(token: string): Promise<Station[]> {
+  return apiRequest<Station[]>("/drivers/me/intake-stations", token);
+}
+
+export function registerDriverParcel(token: string, payload: DriverParcelIntake): Promise<DriverParcelIntakeResult> {
+  return apiRequest<DriverParcelIntakeResult>("/drivers/me/parcels", token, {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload),
+  });
 }
 
 export function createStationSession(token: string, scheduleId: string, serviceDate: string): Promise<StationSession> {

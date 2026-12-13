@@ -5,6 +5,8 @@ import {
   createStationSession,
   endDriverShift,
   lookupDriverParcel,
+  listDriverIntakeStations,
+  registerDriverParcel,
   readActiveDriverShift,
   readDeliveryRun,
   readDeliveryRuns,
@@ -18,7 +20,10 @@ import {
   type DeliveryRunDetail,
   type DeliveryRunParcel,
   type DriverHome,
+  type DriverParcelIntake,
+  type DriverParcelIntakeResult,
   type DriverShift,
+  type Station,
   type StationSession,
 } from "../../api";
 
@@ -64,6 +69,7 @@ const text = {
     scanParcel: "Scan parcel", scanPickup: "Record recipient QR pickup", pickupQr: "Recipient pickup QR", scanSaved: "Station scan recorded", pickupSaved: "Recipient pickup recorded",
     trackingRequired: "Enter or scan the parcel tracking number.", sessionNeedsShift: "Start a driver shift before opening a station session.", sessionClosed: "This station session is closed.",
     shiftActionError: "Could not update the driver shift.", sessionActionError: "Could not update the station session.", parcelScanError: "Could not record the parcel scan.", shiftEndingBlocked: "Close the active station session before ending the shift.",
+    intake: "Register parcel", intakeHelp: "Create a parcel from this station. No merchant, COD, or delivery fee is added here.", destination: "Destination station", senderName: "Sender name", senderPhone: "Sender phone", senderAddress: "Sender address", recipientName: "Recipient name", recipientPhone: "Recipient phone", recipientAddress: "Recipient address", itemDescription: "Item description", itemQuantity: "Quantity", handlingNotes: "Handling notes", optionalTracking: "Tracking number (optional)", createLabel: "Register and create label", parcelCreated: "Parcel registered", labelCode: "Label barcode", intakeError: "Could not register this parcel.", intakeNeedsShift: "Start your driver shift before registering a parcel.", noIntakeStations: "No active destination stations are available.",
   },
   ar: {
     title: "مساحة عمل السائق", assignedStation: "المحطة المتنقلة المسندة", noStation: "لم تُسند محطة متنقلة إلى هذا السائق.",
@@ -90,6 +96,7 @@ const text = {
     scanParcel: "مسح الطرد", scanPickup: "تسجيل رمز استلام المستلم", pickupQr: "رمز QR لاستلام المستلم", scanSaved: "تم تسجيل مسح المحطة", pickupSaved: "تم تسجيل استلام المستلم",
     trackingRequired: "أدخل أو امسح رقم تتبع الطرد.", sessionNeedsShift: "ابدأ وردية السائق قبل فتح جلسة المحطة.", sessionClosed: "جلسة المحطة مغلقة.",
     shiftActionError: "تعذر تحديث وردية السائق.", sessionActionError: "تعذر تحديث جلسة المحطة.", parcelScanError: "تعذر تسجيل مسح الطرد.", shiftEndingBlocked: "أغلق جلسة المحطة النشطة قبل إنهاء الوردية.",
+    intake: "تسجيل طرد", intakeHelp: "أنشئ طرداً من هذه المحطة. لن تتم إضافة تاجر أو تحصيل نقد عند الاستلام أو رسم توصيل هنا.", destination: "محطة الوجهة", senderName: "اسم المرسل", senderPhone: "هاتف المرسل", senderAddress: "عنوان المرسل", recipientName: "اسم المستلم", recipientPhone: "هاتف المستلم", recipientAddress: "عنوان المستلم", itemDescription: "وصف المحتوى", itemQuantity: "الكمية", handlingNotes: "ملاحظات التعامل", optionalTracking: "رقم التتبع (اختياري)", createLabel: "تسجيل وإنشاء ملصق", parcelCreated: "تم تسجيل الطرد", labelCode: "رمز الملصق", intakeError: "تعذر تسجيل الطرد.", intakeNeedsShift: "ابدأ وردية السائق قبل تسجيل طرد.", noIntakeStations: "لا توجد محطات وجهة نشطة متاحة.",
   },
 } satisfies Record<Language, Record<string, string | string[]>>;
 
@@ -97,6 +104,8 @@ export function DriverWorkspace({ token, language }: { token: string; language: 
   const [home, setHome] = useState<DriverHome | null>(null);
   const [activeShift, setActiveShift] = useState<DriverShift | null>(null);
   const [activeSession, setActiveSession] = useState<StationSession | null>(null);
+  const [intakeStations, setIntakeStations] = useState<Station[]>([]);
+  const [intakeResult, setIntakeResult] = useState<DriverParcelIntakeResult | null>(null);
   const [sessionDate, setSessionDate] = useState(localDateValue);
   const [runs, setRuns] = useState<DeliveryRun[]>([]);
   const [runDetail, setRunDetail] = useState<DeliveryRunDetail | null>(null);
@@ -148,6 +157,14 @@ export function DriverWorkspace({ token, language }: { token: string; language: 
   }, [token]);
 
   useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    let current = true;
+    if (!activeShift) { setIntakeStations([]); return () => { current = false; }; }
+    void listDriverIntakeStations(token).then((stations) => {
+      if (current) setIntakeStations(stations.filter((station) => station.is_active));
+    }).catch(() => { if (current) setIntakeStations([]); });
+    return () => { current = false; };
+  }, [activeShift, token]);
   useEffect(() => { void loadRun(selectedRunId); }, [loadRun, selectedRunId]);
   useEffect(() => {
     if (!home) return;
@@ -216,6 +233,32 @@ export function DriverWorkspace({ token, language }: { token: string; language: 
       formElement.reset();
     } catch (error) {
       setActionError(`${t.parcelScanError} ${error instanceof Error ? error.message : ""}`);
+    } finally { setBusyAction(false); }
+  }
+
+  async function submitIntake(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!activeShift) { setActionError(t.intakeNeedsShift); return; }
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
+    const optional = (key: string) => String(form.get(key) ?? "").trim() || undefined;
+    const payload: DriverParcelIntake = {
+      client_event_id: crypto.randomUUID(),
+      destination_station_id: String(form.get("destination_station_id")),
+      sender: { name: String(form.get("sender_name") ?? "").trim(), phone: optional("sender_phone"), address_text: optional("sender_address") },
+      recipient: { name: String(form.get("recipient_name") ?? "").trim(), phone: optional("recipient_phone"), address_text: optional("recipient_address") },
+      items: [{ description: String(form.get("item_description") ?? "").trim(), quantity: Number(form.get("item_quantity") ?? 1) }],
+      ...(optional("tracking_number") ? { tracking_number: optional("tracking_number") } : {}),
+      ...(optional("special_handling_notes") ? { special_handling_notes: optional("special_handling_notes") } : {}),
+    };
+    setBusyAction(true); setActionError(""); setNotice(""); setIntakeResult(null);
+    try {
+      const result = await registerDriverParcel(token, payload);
+      setIntakeResult(result);
+      setNotice(`${t.parcelCreated}: ${result.parcel.tracking_number}`);
+      formElement.reset();
+    } catch (error) {
+      setActionError(`${t.intakeError} ${error instanceof Error ? error.message : ""}`);
     } finally { setBusyAction(false); }
   }
 
@@ -309,6 +352,31 @@ export function DriverWorkspace({ token, language }: { token: string; language: 
           </button>
         {activeShift && activeSession?.status === "open" && <span className="helper-copy">{t.shiftEndingBlocked}</span>}
         {activeShift && activeSession?.status !== "open" && hasUnfinishedRun && <span className="helper-copy">{t.unfinishedRunBlocksShiftEnd}</span>}
+        </div>
+      </section>
+      <section className="schedule-section">
+        <div className="section-heading"><h2>{t.intake}</h2></div>
+        <div className="workflow-card driver-run-detail">
+          <p className="helper-copy">{t.intakeHelp}</p>
+          <form className="action-form" onSubmit={(event) => void submitIntake(event)}>
+            <label className="workspace-field"><span>{t.destination}</span><select name="destination_station_id" required defaultValue="">
+              <option value="" disabled>—</option>{intakeStations.map((station) => <option key={station.id} value={station.id}>{station.code} — {station.name}</option>)}
+            </select></label>
+            <label className="workspace-field"><span>{t.optionalTracking}</span><input name="tracking_number" maxLength={64} /></label>
+            <label className="workspace-field"><span>{t.senderName}</span><input name="sender_name" maxLength={160} required /></label>
+            <label className="workspace-field"><span>{t.senderPhone}</span><input name="sender_phone" type="tel" maxLength={40} /></label>
+            <label className="workspace-field"><span>{t.senderAddress}</span><input name="sender_address" /></label>
+            <label className="workspace-field"><span>{t.recipientName}</span><input name="recipient_name" maxLength={160} required /></label>
+            <label className="workspace-field"><span>{t.recipientPhone}</span><input name="recipient_phone" type="tel" maxLength={40} /></label>
+            <label className="workspace-field"><span>{t.recipientAddress}</span><input name="recipient_address" /></label>
+            <label className="workspace-field"><span>{t.itemDescription}</span><input name="item_description" maxLength={300} required /></label>
+            <label className="workspace-field"><span>{t.itemQuantity}</span><input name="item_quantity" type="number" min={1} max={10000} defaultValue={1} required /></label>
+            <label className="workspace-field"><span>{t.handlingNotes}</span><textarea name="special_handling_notes" maxLength={1000} /></label>
+            <button className="primary-button" disabled={busyAction || !activeShift || intakeStations.length === 0}>{busyAction ? t.saving : t.createLabel}</button>
+          </form>
+          {!activeShift && <p className="helper-copy">{t.intakeNeedsShift}</p>}
+          {activeShift && intakeStations.length === 0 && <p className="helper-copy">{t.noIntakeStations}</p>}
+          {intakeResult && <p className="notice-card" role="status">{t.labelCode}: {intakeResult.label.barcode_value}</p>}
         </div>
       </section>
       <section className="schedule-section">

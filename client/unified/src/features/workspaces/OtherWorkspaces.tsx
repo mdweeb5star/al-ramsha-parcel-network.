@@ -225,7 +225,8 @@ function Warehouse({ token, identity, language }: { token: string; identity: Ide
 
   async function scan(event: FormEvent<HTMLFormElement>, path: WarehouseScanPath) {
     event.preventDefault();
-    const form = new FormData(event.currentTarget);
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
     setBusy(true); setResult("");
     try {
       const payload: WarehouseScanPayload = { tracking_number: String(form.get("tracking_number")), expected_version: Number(form.get("expected_version")), client_event_id: crypto.randomUUID() };
@@ -244,7 +245,7 @@ function Warehouse({ token, identity, language }: { token: string; identity: Ide
           setResult(t.queuedNotice);
         }
       }
-      event.currentTarget.reset();
+      formElement.reset();
     } catch (error) { setResult(error instanceof Error && error.message === "offline_storage_unavailable" ? t.offlineStorageUnavailable : error instanceof Error && error.message === "permission_denied" ? t.denied : error instanceof Error ? error.message : t.error); }
     finally { setBusy(false); }
   }
@@ -254,10 +255,10 @@ function Warehouse({ token, identity, language }: { token: string; identity: Ide
     await refreshQueue();
   }
   async function createManifest(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault(); const form = new FormData(event.currentTarget); setBusy(true); setResult("");
+    event.preventDefault(); const formElement = event.currentTarget; const form = new FormData(formElement); setBusy(true); setResult("");
     try {
       const data = await apiRequest<Resource>("/warehouse/manifests", token, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ source_station_id: identity.station_id, destination_station_id: String(form.get("destination_station_id")) }) });
-      setResult(`${t.done}: ${String(data.code ?? data.id)}`); event.currentTarget.reset();
+      setResult(`${t.done}: ${String(data.code ?? data.id)}`); formElement.reset();
     } catch (error) { setResult(error instanceof Error && error.message === "permission_denied" ? t.denied : error instanceof Error ? error.message : t.error); }
     finally { setBusy(false); }
   }
@@ -282,12 +283,12 @@ function Warehouse({ token, identity, language }: { token: string; identity: Ide
 function Merchant({ token, language }: { token: string; language: Language }) {
   const t = copy[language]; const [result, setResult] = useState(""); const [busy, setBusy] = useState(false);
   async function create(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault(); const form = new FormData(event.currentTarget); setBusy(true); setResult("");
+    event.preventDefault(); const formElement = event.currentTarget; const form = new FormData(formElement); setBusy(true); setResult("");
     const optional = (key: string) => String(form.get(key) ?? "").trim() || null;
     const payload = { merchant_id: optional("merchant_id"), sender_id: optional("sender_id"), recipient_id: optional("recipient_id"), origin_station_id: optional("origin_station_id"), destination_station_id: optional("destination_station_id") };
     try {
       const data = await apiRequest<Resource>("/parcels", token, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
-      setResult(`${t.created}: ${String(data.tracking_number)} (${String(data.id)})`); event.currentTarget.reset();
+      setResult(`${t.created}: ${String(data.tracking_number)} (${String(data.id)})`); formElement.reset();
     } catch (error) { setResult(error instanceof Error && error.message === "permission_denied" ? t.denied : error instanceof Error ? error.message : t.error); }
     finally { setBusy(false); }
   }
@@ -354,56 +355,51 @@ function FinanceWorkspace({ token, language }: { token: string; language: Langua
     finally { setBusy(false); }
   }
   useEffect(() => { void load(); }, [token]);
-  async function submit(path: string, payload: Resource) {
+  async function submit(path: string, payload: Resource): Promise<boolean> {
     setBusy(true); setError(""); setNotice("");
     try {
       await apiRequest(path, token, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
       setNotice(t.saved); await load();
-    } catch (cause) { setError(cause instanceof Error ? cause.message : t.error); }
+      return true;
+    } catch (cause) { setError(cause instanceof Error ? cause.message : t.error); return false; }
     finally { setBusy(false); }
   }
   async function makeAccount(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault(); const f = new FormData(event.currentTarget);
+    event.preventDefault(); const formElement = event.currentTarget; const f = new FormData(formElement);
     const merchant = String(f.get("merchant_id") ?? "").trim();
-    await submit("/finance/accounts", { code: f.get("code"), name: f.get("name"), account_type: f.get("account_type"), currency: f.get("currency"), merchant_id: merchant || null });
-    event.currentTarget.reset();
+    if (await submit("/finance/accounts", { code: f.get("code"), name: f.get("name"), account_type: f.get("account_type"), currency: f.get("currency"), merchant_id: merchant || null })) formElement.reset();
   }
   async function makeConfiguration(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault(); const f = new FormData(event.currentTarget);
+    event.preventDefault(); const formElement = event.currentTarget; const f = new FormData(formElement);
     try {
       const value = JSON.parse(String(f.get("value"))) as Resource;
-      await submit("/finance/configurations", { key: f.get("key"), value });
-      event.currentTarget.reset();
+      if (await submit("/finance/configurations", { key: f.get("key"), value })) formElement.reset();
     } catch { setError("Configuration value must be valid JSON."); }
   }
   async function makeAccountMapping(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault(); const f = new FormData(event.currentTarget);
+    event.preventDefault(); const formElement = event.currentTarget; const f = new FormData(formElement);
     const accountId = String(f.get("account_id") ?? "");
     const account = data.accounts.find((item) => String(item.id) === accountId);
     const requiredType = mappingKey.includes("revenue") ? "revenue" : "asset";
     if (!account || account.account_type !== requiredType) {
       setError(`Select an active ${requiredType} account.`); return;
     }
-    await submit("/finance/configurations", { key: mappingKey, value: { [String(account.currency)]: String(account.id) } });
-    event.currentTarget.reset();
+    if (await submit("/finance/configurations", { key: mappingKey, value: { [String(account.currency)]: String(account.id) } })) formElement.reset();
   }
   async function makePlan(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault(); const f = new FormData(event.currentTarget);
+    event.preventDefault(); const formElement = event.currentTarget; const f = new FormData(formElement);
     const fee = String(f.get("monthly_fee_minor") ?? "").trim(); const allowance = String(f.get("parcel_allowance") ?? "").trim();
     const currency = String(f.get("currency") ?? "").trim();
-    await submit("/finance/plans", { code: f.get("code"), name: f.get("name"), currency: currency || null, monthly_fee_minor: fee ? Number(fee) : null, parcel_allowance: allowance ? Number(allowance) : null, rules: {}, effective_from: f.get("effective_from") });
-    event.currentTarget.reset();
+    if (await submit("/finance/plans", { code: f.get("code"), name: f.get("name"), currency: currency || null, monthly_fee_minor: fee ? Number(fee) : null, parcel_allowance: allowance ? Number(allowance) : null, rules: {}, effective_from: f.get("effective_from") })) formElement.reset();
   }
   async function makeSubscription(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault(); const f = new FormData(event.currentTarget);
-    await submit("/finance/subscriptions", { merchant_id: f.get("merchant_id"), plan_id: f.get("plan_id"), starts_on: f.get("starts_on"), ends_on: f.get("ends_on") });
-    event.currentTarget.reset();
+    event.preventDefault(); const formElement = event.currentTarget; const f = new FormData(formElement);
+    if (await submit("/finance/subscriptions", { merchant_id: f.get("merchant_id"), plan_id: f.get("plan_id"), starts_on: f.get("starts_on"), ends_on: f.get("ends_on") })) formElement.reset();
   }
   async function issueSubscriptionInvoice(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault(); const f = new FormData(event.currentTarget);
+    event.preventDefault(); const formElement = event.currentTarget; const f = new FormData(formElement);
     const subscriptionId = String(f.get("subscription_id") ?? "");
-    await submit(`/finance/subscriptions/${encodeURIComponent(subscriptionId)}/invoices`, { period_start: f.get("period_start"), period_end: f.get("period_end") });
-    event.currentTarget.reset();
+    if (await submit(`/finance/subscriptions/${encodeURIComponent(subscriptionId)}/invoices`, { period_start: f.get("period_start"), period_end: f.get("period_end") })) formElement.reset();
   }
   async function recordInvoicePayment(invoice: Resource) {
     const paymentReference = window.prompt(t.paymentReference)?.trim();
@@ -413,15 +409,13 @@ function FinanceWorkspace({ token, language }: { token: string; language: Langua
     await submit(`/finance/invoices/${encodeURIComponent(String(invoice.id))}/payments`, { payment_reference: paymentReference, payment_method: paymentMethod });
   }
   async function makeVoucher(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault(); const f = new FormData(event.currentTarget);
+    event.preventDefault(); const formElement = event.currentTarget; const f = new FormData(formElement);
     const driver = String(f.get("driver_id") ?? "").trim();
-    await submit("/finance/vouchers", { kind: f.get("kind"), amount_minor: Number(f.get("amount_minor")), currency: f.get("currency"), description: f.get("description"), debit_account_id: f.get("debit_account_id"), credit_account_id: f.get("credit_account_id"), driver_id: driver || null });
-    event.currentTarget.reset();
+    if (await submit("/finance/vouchers", { kind: f.get("kind"), amount_minor: Number(f.get("amount_minor")), currency: f.get("currency"), description: f.get("description"), debit_account_id: f.get("debit_account_id"), credit_account_id: f.get("credit_account_id"), driver_id: driver || null })) formElement.reset();
   }
   async function requestReversal(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault(); const f = new FormData(event.currentTarget);
-    await submit(`/finance/journals/${String(f.get("source_journal_id"))}/reversals`, { reason: f.get("reason") });
-    event.currentTarget.reset();
+    event.preventDefault(); const formElement = event.currentTarget; const f = new FormData(formElement);
+    if (await submit(`/finance/journals/${String(f.get("source_journal_id"))}/reversals`, { reason: f.get("reason") })) formElement.reset();
   }
   return <Page title={t.financeSetup}>
     <div className="notice-card">{t.noLedger}</div>
