@@ -723,9 +723,14 @@ type AdminUser = { id: string; email: string; full_name: string; is_active: bool
 type AdminRole = { id: string; key: string; name: string; permission_keys: string[] };
 type AdminPermission = { key: string; description: string };
 type AdminAuditEvent = { id: string; actor_id: string; target_user_id: string | null; action: string; details: Resource; created_at: string };
+const adminUserProfileCopy: Record<Language, { save: string; saved: string }> = {
+  en: { save: "Save user details", saved: "User details updated." },
+  ar: { save: "حفظ بيانات المستخدم", saved: "تم تحديث بيانات المستخدم." },
+};
 
 function Administration({ token, identity, language }: { token: string; identity: Identity; language: Language }) {
   const t = copy[language];
+  const profileText = adminUserProfileCopy[language];
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [roles, setRoles] = useState<AdminRole[]>([]);
   const [permissions, setPermissions] = useState<AdminPermission[]>([]);
@@ -774,6 +779,21 @@ function Administration({ token, identity, language }: { token: string; identity
     finally { setBusy(false); }
   }
 
+  async function updateUserProfile(event: FormEvent<HTMLFormElement>, user: AdminUser) {
+    event.preventDefault(); setBusy(true); setError(""); setNotice("");
+    const form = event.currentTarget;
+    const values = new FormData(form);
+    try {
+      await apiRequest<AdminUser>(`/admin/users/${encodeURIComponent(user.id)}`, token, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ full_name: values.get("full_name"), email: values.get("email") }),
+      });
+      setNotice(profileText.saved); await load();
+    } catch { setError(t.adminFailure); }
+    finally { setBusy(false); }
+  }
+
   async function savePermissions(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); if (!selectedRole) return;
     setBusy(true); setError(""); setNotice("");
@@ -793,7 +813,15 @@ function Administration({ token, identity, language }: { token: string; identity
         <label className="workspace-field"><span>{t.userRole}</span><select name="role_key" required>{roles.filter((role) => !["individual_customer", "merchant_user", "driver"].includes(role.key)).map((role) => <option key={role.key} value={role.key}>{role.name}</option>)}</select></label>
         <Field label={t.userStationCode} name="station_code" /><button className="primary-button" disabled={busy || roles.length === 0}>{t.createUser}</button>
       </form>
-      <div className="resource-list">{users.map((user) => <article className="resource-row" key={user.id}><strong>{user.full_name} · {user.email}</strong><span>{user.role_keys.join(", ")} · {user.is_active ? t.userActive : t.inactive} · {user.station_id ?? "—"}</span><button className="secondary-button" disabled={busy || user.id === identity.id} onClick={() => void toggleActive(user)}>{user.is_active ? t.deactivate : t.reactivate}</button></article>)}{users.length === 0 && <p>{t.noItems}</p>}</div>
+      <div className="resource-list">{users.map((user) => <article className="schedule-section" key={user.id}>
+        <div className="section-heading"><strong>{user.full_name} · {user.email}</strong><span>{user.role_keys.join(", ")} · {user.is_active ? t.userActive : t.inactive} · {user.station_id ?? "—"}</span></div>
+        {!user.role_keys.some((role) => ["individual_customer", "merchant_user", "driver"].includes(role)) && <form className="action-form two-column" onSubmit={(event) => void updateUserProfile(event, user)}>
+          <Field label={t.userFullName} name="full_name" defaultValue={user.full_name} required />
+          <Field label={t.userEmail} name="email" type="email" defaultValue={user.email} required readOnly={user.id === identity.id} />
+          <button className="secondary-button" disabled={busy}>{profileText.save}</button>
+        </form>}
+        <button className="secondary-button" disabled={busy || user.id === identity.id} onClick={() => void toggleActive(user)}>{user.is_active ? t.deactivate : t.reactivate}</button>
+      </article>)}{users.length === 0 && <p>{t.noItems}</p>}</div>
     </section>
     <section className="info-card workflow-card"><h2>{t.roleManagement}</h2><form className="action-form" onSubmit={(event) => void savePermissions(event)}>
       <label className="workspace-field"><span>{t.userRole}</span><select value={selectedRole} onChange={(event) => setSelectedRole(event.target.value)}>{roles.map((role) => <option key={role.key} value={role.key}>{role.name}</option>)}</select></label>

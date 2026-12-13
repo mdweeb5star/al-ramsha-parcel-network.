@@ -1,5 +1,7 @@
+from datetime import UTC, datetime, timedelta
+
 from app.core.security import hash_password
-from app.models import Permission, Role, Station, User
+from app.models import PasswordResetToken, Permission, Role, Station, User
 
 
 def _user(db, email, role_key, permission_keys):
@@ -99,6 +101,80 @@ def test_deactivating_user_revokes_existing_access_token(client, db_session):
     assert response.status_code == 200
     assert response.json()["is_active"] is False
     assert client.get("/api/v1/auth/me", headers=target_headers).status_code == 401
+
+
+def test_admin_profile_update_is_audited_revokes_sessions_and_releases_old_email(
+    client, db_session
+):
+    admin = _user(
+        db_session,
+        "profile-admin@example.test",
+        "platform_admin",
+        ["user.read", "user.manage", "role.manage"],
+    )
+    target = _user(db_session, "old-profile@example.test", "station_staff", [])
+    target_headers = _headers(client, target.email)
+    reset_token = PasswordResetToken(
+        user_id=target.id,
+        token_hash="a" * 64,
+        expires_at=datetime.now(UTC) + timedelta(hours=1),
+    )
+    db_session.add(reset_token)
+    db_session.commit()
+
+    response = client.patch(
+        f"/api/v1/admin/users/{target.id}",
+        headers=_headers(client, admin.email),
+        json={"email": "  New.Profile@example.test ", "full_name": "  New Display Name  "},
+    )
+    assert response.status_code == 200, response.text
+    assert response.json()["email"] == "new.profile@example.test"
+    assert response.json()["full_name"] == "New Display Name"
+    assert client.get("/api/v1/auth/me", headers=target_headers).status_code == 401
+    db_session.refresh(reset_token)
+    assert reset_token.used_at is not None
+
+    new_login = client.post(
+        "/api/v1/auth/token",
+        data={"username": "new.profile@example.test", "password": "admin-test-password"},
+    )
+    assert new_login.status_code == 200
+    audit = client.get(
+        "/api/v1/admin/audit-events", headers=_headers(client, admin.email)
+    ).json()
+    profile_event = next(event for event in audit if event["target_user_id"] == str(target.id))
+    assert profile_event["action"] == "user.updated"
+    assert profile_event["details"]["before"]["email"] == "old-profile@example.test"
+    assert profile_event["details"]["after"]["full_name"] == "New Display Name"
+
+
+def test_admin_profile_update_rejects_duplicate_and_tenant_user(client, db_session):
+    admin = _user(
+        db_session,
+        "profile-guard-admin@example.test",
+        "platform_admin",
+        ["user.read", "user.manage", "role.manage"],
+    )
+    target = _user(db_session, "target-profile@example.test", "station_staff", [])
+    _user(db_session, "existing-profile@example.test", "station_staff", [])
+    merchant = _user(db_session, "merchant-profile@example.test", "merchant_user", [])
+    headers = _headers(client, admin.email)
+
+    duplicate = client.patch(
+        f"/api/v1/admin/users/{target.id}",
+        headers=headers,
+        json={"email": "existing-profile@example.test"},
+    )
+    assert duplicate.status_code == 409
+    assert duplicate.json()["detail"] == "user_email_already_exists"
+
+    tenant_edit = client.patch(
+        f"/api/v1/admin/users/{merchant.id}",
+        headers=headers,
+        json={"full_name": "Changed Outside Merchant Workflow"},
+    )
+    assert tenant_edit.status_code == 422
+    assert tenant_edit.json()["detail"] == "use_tenant_specific_account_provisioning"
 
 
 def test_admin_permissions_are_separate_and_self_lockout_is_blocked(client, db_session):

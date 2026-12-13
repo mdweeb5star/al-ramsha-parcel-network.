@@ -1,7 +1,8 @@
+from datetime import UTC, datetime
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
@@ -10,6 +11,7 @@ from app.core.security import hash_password
 from app.db.session import get_db
 from app.models.identity import (
     AdministrativeAuditEvent,
+    PasswordResetToken,
     Permission,
     Role,
     Station,
@@ -150,6 +152,15 @@ def update_user(
         raise HTTPException(status_code=404, detail="user_not_found")
     if actor.id == user.id and payload.is_active is False:
         raise HTTPException(status_code=409, detail="cannot_deactivate_self")
+    if actor.id == user.id and payload.email is not None and payload.email != user.email:
+        raise HTTPException(status_code=409, detail="cannot_change_own_email")
+    if (payload.email is not None or payload.full_name is not None) and any(
+        role.key in TENANT_ROLES for role in user.roles
+    ):
+        raise HTTPException(
+            status_code=422,
+            detail="use_tenant_specific_account_provisioning",
+        )
     if actor.id == user.id and payload.role_keys is not None:
         current = {role.key for role in user.roles}
         if set(payload.role_keys) != current:
@@ -157,7 +168,12 @@ def update_user(
     if payload.role_keys is not None:
         _require_role_management(actor)
 
-    before = {"is_active": user.is_active, "role_keys": sorted(role.key for role in user.roles)}
+    before = {
+        "email": user.email,
+        "full_name": user.full_name,
+        "is_active": user.is_active,
+        "role_keys": sorted(role.key for role in user.roles),
+    }
     new_roles = _load_roles(db, payload.role_keys) if payload.role_keys is not None else None
     will_have_admin = (
         any(role.key == "platform_admin" for role in new_roles)
@@ -165,6 +181,7 @@ def update_user(
         else any(role.key == "platform_admin" for role in user.roles)
     )
     will_be_active = payload.is_active if payload.is_active is not None else user.is_active
+    active_changed = payload.is_active is not None and user.is_active != payload.is_active
     is_current_active_admin = user.is_active and any(
         role.key == "platform_admin" for role in user.roles
     )
@@ -182,16 +199,39 @@ def update_user(
             )
             raise HTTPException(status_code=409, detail=code)
 
+    email_changed = payload.email is not None and payload.email != user.email
+    if payload.email is not None:
+        user.email = payload.email
+    if payload.full_name is not None:
+        user.full_name = payload.full_name
     if payload.is_active is not None:
-        if user.is_active != payload.is_active:
-            user.is_active = payload.is_active
-            user.password_version += 1
+        user.is_active = payload.is_active
+    if email_changed or active_changed:
+        user.password_version += 1
+    if email_changed:
+        db.execute(
+            update(PasswordResetToken)
+            .where(
+                PasswordResetToken.user_id == user.id,
+                PasswordResetToken.used_at.is_(None),
+            )
+            .values(used_at=datetime.now(UTC))
+        )
     if new_roles is not None:
         user.roles = new_roles
-    after = {"is_active": user.is_active, "role_keys": sorted(role.key for role in user.roles)}
+    after = {
+        "email": user.email,
+        "full_name": user.full_name,
+        "is_active": user.is_active,
+        "role_keys": sorted(role.key for role in user.roles),
+    }
     if before != after:
         _record_audit(db, actor, "user.updated", user, {"before": before, "after": after})
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        raise HTTPException(status_code=409, detail="user_email_already_exists") from exc
     db.refresh(user)
     return _read_user(user)
 

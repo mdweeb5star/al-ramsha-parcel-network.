@@ -22,8 +22,30 @@ class AdminUserCreate(BaseModel):
 
 
 class AdminUserUpdate(BaseModel):
+    email: str | None = Field(default=None, min_length=6, max_length=320)
+    full_name: str | None = Field(default=None, min_length=1, max_length=160)
     is_active: bool | None = None
     role_keys: list[str] | None = Field(default=None, min_length=1, max_length=20)
+
+    @field_validator("email")
+    @classmethod
+    def normalize_email(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        normalized = value.strip().lower()
+        if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", normalized):
+            raise ValueError("provide a valid email address")
+        return normalized
+
+    @field_validator("full_name")
+    @classmethod
+    def normalize_full_name(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        normalized = value.strip()
+        if not normalized:
+            raise ValueError("full name cannot be blank")
+        return normalized
 
 
 class AdminUserRead(BaseModel):
