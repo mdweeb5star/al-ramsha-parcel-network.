@@ -1,11 +1,14 @@
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 
 from app.core.permissions import require_permission
 from app.db.session import get_db
-from app.models.identity import User
+from app.models.identity import Station, User
+from app.models.network import ServiceZone
+from app.models.parcel import Parcel, ParcelStatus
 from app.schemas.parcels import ParcelRead
 from app.schemas.warehouse import (
     CollectionBatchCreate,
@@ -24,6 +27,7 @@ from app.schemas.warehouse import (
     ManifestReceiptScan,
     ManifestSummary,
     SortScan,
+    WarehouseInventoryPage,
 )
 from app.services.containers import (
     add_container_parcel,
@@ -47,6 +51,13 @@ from app.services.warehouse import (
 )
 
 router = APIRouter(prefix="/warehouse", tags=["warehouse", "manifests"])
+
+_ORIGIN_INVENTORY_STATUSES = (ParcelStatus.AT_ORIGIN_STATION.value, ParcelStatus.SORTED.value)
+_DESTINATION_INVENTORY_STATUSES = (
+    ParcelStatus.AT_DESTINATION_STATION.value,
+    ParcelStatus.READY_FOR_COLLECTION.value,
+)
+_INVENTORY_STATUSES = _ORIGIN_INVENTORY_STATUSES + _DESTINATION_INVENTORY_STATUSES
 
 
 @router.post(
@@ -174,6 +185,85 @@ def get_dispatch_container(
     user: User = Depends(require_permission("manifest.read")),
 ):
     return read_container(db, user, container_id)
+
+
+@router.get("/inventory", response_model=WarehouseInventoryPage)
+def read_warehouse_inventory(
+    station_id: UUID | None = None,
+    destination_zone_id: UUID | None = None,
+    parcel_status: str | None = Query(default=None, alias="status", max_length=40),
+    tracking_number: str | None = Query(default=None, min_length=1, max_length=64),
+    offset: int = Query(default=0, ge=0),
+    limit: int = Query(default=50, ge=1, le=100),
+    db: Session = Depends(get_db),
+    user: User = Depends(require_permission("warehouse.inventory.read")),
+):
+    """List parcels physically held at stations, without exposing customer contact data."""
+    if parcel_status is not None and parcel_status not in _INVENTORY_STATUSES:
+        raise HTTPException(422, "inventory_status_not_supported")
+
+    permission_keys = {permission.key for role in user.roles for permission in role.permissions}
+    if user.station_id is not None:
+        if station_id is not None and station_id != user.station_id:
+            raise HTTPException(404, "station_not_found")
+        station_id = user.station_id
+    elif "warehouse.inventory.network.read" not in permission_keys:
+        raise HTTPException(403, "station_assignment_required")
+    elif station_id is not None and db.get(Station, station_id) is None:
+        raise HTTPException(404, "station_not_found")
+
+    current_station_id = case(
+        (Parcel.status.in_(_ORIGIN_INVENTORY_STATUSES), Parcel.origin_station_id),
+        else_=Parcel.destination_station_id,
+    )
+    predicates = [Parcel.status.in_(_INVENTORY_STATUSES)]
+    if station_id is not None:
+        predicates.append(current_station_id == station_id)
+    if parcel_status is not None:
+        predicates.append(Parcel.status == parcel_status)
+    if destination_zone_id is not None:
+        predicates.append(Parcel.destination_zone_id == destination_zone_id)
+    if tracking_number is not None:
+        predicates.append(Parcel.tracking_number.ilike(f"%{tracking_number.strip()}%"))
+
+    total = db.scalar(select(func.count(Parcel.id)).where(*predicates)) or 0
+    status_counts = db.execute(
+        select(Parcel.status, func.count(Parcel.id))
+        .where(*predicates)
+        .group_by(Parcel.status)
+        .order_by(Parcel.status)
+    ).all()
+    rows = db.execute(
+        select(Parcel, Station, ServiceZone)
+        .join(Station, current_station_id == Station.id)
+        .outerjoin(ServiceZone, ServiceZone.id == Parcel.destination_zone_id)
+        .where(*predicates)
+        .order_by(ServiceZone.code.nulls_last(), Parcel.created_at, Parcel.tracking_number)
+        .offset(offset)
+        .limit(limit)
+    ).all()
+    return {
+        "items": [
+            {
+                "id": parcel.id,
+                "tracking_number": parcel.tracking_number,
+                "status": parcel.status,
+                "version": parcel.version,
+                "station_id": station.id,
+                "station_code": station.code,
+                "station_name": station.name,
+                "destination_zone_code": zone.code if zone else None,
+                "destination_zone_name_en": zone.name_en if zone else None,
+                "destination_zone_name_ar": zone.name_ar if zone else None,
+                "updated_at": parcel.updated_at,
+            }
+            for parcel, station, zone in rows
+        ],
+        "total": total,
+        "offset": offset,
+        "limit": limit,
+        "status_counts": [{"status": key, "count": count} for key, count in status_counts],
+    }
 
 
 @router.post("/containers/{container_id}/parcels", response_model=DispatchContainerRead)

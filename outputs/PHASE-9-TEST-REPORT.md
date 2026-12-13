@@ -5,6 +5,10 @@
 
 ## Results
 
+### Latest incremental validation — 2026-12-13
+
+The station inventory endpoint/workspace change adds three API tests for station custody states, filters, customer-data minimization, station boundaries, and explicit network-wide scope, plus two workspace access tests. The complete backend suite now reports **42 passed** on isolated SQLite. The six offline outbox client tests pass, targeted `ruff check` passes for the changed backend/schema/CLI/migration/test files, and `npm run build` passes for the unified client. The PostgreSQL suite has **not** been rerun since adding migration `0019_warehouse_inventory_read`; the local PostgreSQL container could not be contacted because Docker Desktop's Linux engine was stopped. Render deployment validation is pending.
+
 | Area | Result | Evidence / limits |
 |---|---|---|
 | Backend suite on SQLite | **37 passed** | `\.venv\Scripts\python.exe -m pytest -q`. |

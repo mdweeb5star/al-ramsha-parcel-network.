@@ -123,3 +123,30 @@ class ManifestSummary(ManifestRead):
     missing_tracking_numbers: list[str]
     extra_tracking_numbers: list[str]
     damaged_tracking_numbers: list[str]
+
+
+class WarehouseInventoryItem(BaseModel):
+    id: UUID
+    tracking_number: str
+    status: str
+    version: int
+    station_id: UUID
+    station_code: str
+    station_name: str
+    destination_zone_code: str | None
+    destination_zone_name_en: str | None
+    destination_zone_name_ar: str | None
+    updated_at: datetime
+
+
+class WarehouseInventoryStatusCount(BaseModel):
+    status: str
+    count: int
+
+
+class WarehouseInventoryPage(BaseModel):
+    items: list[WarehouseInventoryItem]
+    total: int
+    offset: int
+    limit: int
+    status_counts: list[WarehouseInventoryStatusCount]

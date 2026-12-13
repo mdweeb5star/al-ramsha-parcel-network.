@@ -20,6 +20,8 @@ ADMIN_PERMISSION_CATALOG = {
     "warehouse.sort": "Sort parcels at stations",
     "manifest.manage": "Create and dispatch warehouse manifests",
     "manifest.read": "Read warehouse manifests and variances",
+    "warehouse.inventory.read": "Read current station warehouse inventory",
+    "warehouse.inventory.network.read": "Read warehouse inventory across stations",
     "delivery.manage": "Plan and dispatch driver delivery runs",
     "delivery.operate": "Record assigned driver delivery attempts",
     "return.record": "Record customer return authorization",
@@ -99,7 +101,12 @@ def create_station(code: str, name: str) -> None:
     print(f"Created station {station_code} (id: {station_id}).")
 
 
-def create_user(email: str, full_name: str, role_key: str) -> None:
+def create_user(
+    email: str,
+    full_name: str,
+    role_key: str,
+    station_code: str | None = None,
+) -> None:
     normalized_email = email.strip().lower()
     display_name = full_name.strip()
     password = getpass("New user password: ")
@@ -115,11 +122,17 @@ def create_user(email: str, full_name: str, role_key: str) -> None:
         role = session.scalar(select(Role).where(Role.key == role_key))
         if role is None:
             raise SystemExit(f"Role {role_key!r} does not exist. Apply migrations first.")
+        station = None
+        if station_code:
+            station = session.scalar(select(Station).where(Station.code == station_code.strip()))
+            if station is None:
+                raise SystemExit(f"Station {station_code!r} does not exist.")
         user = User(
             email=normalized_email,
             full_name=display_name,
             password_hash=hash_password(password),
             is_active=True,
+            station_id=station.id if station else None,
             roles=[role],
         )
         session.add(user)
@@ -141,6 +154,7 @@ def main() -> None:
     user_parser.add_argument("--email", required=True)
     user_parser.add_argument("--full-name", required=True)
     user_parser.add_argument("--role", required=True)
+    user_parser.add_argument("--station-code")
     args = parser.parse_args()
 
     if args.command == "bootstrap-admin":
@@ -148,7 +162,7 @@ def main() -> None:
     elif args.command == "create-station":
         create_station(args.code, args.name)
     elif args.command == "create-user":
-        create_user(args.email, args.full_name, args.role)
+        create_user(args.email, args.full_name, args.role, args.station_code)
 
 
 if __name__ == "__main__":

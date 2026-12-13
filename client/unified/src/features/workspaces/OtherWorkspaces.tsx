@@ -13,6 +13,7 @@ const copy = {
     error: "Could not load this service. Confirm the API is running, then refresh.", stations: "Mobile stations", cities: "Service cities", merchants: "Merchants", drivers: "Drivers", vehicles: "Vehicles",
     receive: "Receive at station", sort: "Sort parcel", tracking: "Tracking number", version: "Current parcel version", lane: "Sort lane (optional)", submit: "Submit scan", busy: "Saving…", result: "Last result", done: "Scan saved", manifest: "Open dispatch manifest", destination: "Destination station ID", open: "Open manifest", source: "Your assigned station", noStation: "This user has no assigned station. Manifest creation needs a source station.",
     manifestLookup: "Manifest receipt and variance review", manifestId: "Manifest ID", loadManifest: "Load manifest", manifestStatus: "Manifest status", expectedParcels: "Expected parcels", receivedParcels: "Received parcels", missingParcels: "Missing parcels", extraParcels: "Extra parcels", damagedParcels: "Damaged parcels", noVariance: "None recorded", receiptScan: "Receive a parcel", parcelVersion: "Current parcel version", condition: "Parcel condition", normalCondition: "Normal", damagedCondition: "Damaged", recordReceipt: "Record receipt", closeReceipt: "Close receipt and record missing parcels", receiptClosed: "Manifest receipt closed", manifestLoadError: "Could not load this manifest.", offlineManifestReceipt: "Manifest receipt saved on this device. It will upload in order when the connection returns.",
+    inventory: "Current station inventory", inventoryHint: "Shows parcels currently held at stations. Parcels in transit or with drivers are excluded.", inventoryStatus: "Filter by status", inventoryTracking: "Filter by tracking number", loadInventory: "Load inventory", inventoryEmpty: "No station-held parcels match these filters.", previousPage: "Previous", nextPage: "Next", inventoryPage: "Showing", inventoryOf: "of", inventoryZone: "Destination zone", inventoryUpdated: "Last updated", inventoryStatusAll: "All station statuses", inventoryAtOrigin: "At origin station", inventorySorted: "Sorted", inventoryAtDestination: "At destination station", inventoryReady: "Ready for collection",
     offlineSync: "Offline scan sync", online: "Online", offline: "Offline", pendingScans: "Pending scans", failedScans: "Needs review", manifestReceiptLabel: "Manifest receipt", syncNow: "Sync scans", syncing: "Syncing…", lastSync: "Last successful sync", neverSynced: "Not synced yet", queuedNotice: "Scan saved on this device. It will upload when the connection returns.", scanNeedsReview: "This scan needs review. Check the parcel’s current status before recording another scan.", removeScan: "Discard", offlineStorageUnavailable: "This device could not save the scan offline. Nothing was queued.",
     shipment: "Register a shipment", sender: "Sender customer ID", recipient: "Recipient customer ID", origin: "Origin station ID", destinationStation: "Destination station ID", merchantId: "Merchant ID", create: "Register parcel", created: "Parcel registered", parcelId: "Parcel ID", trackingId: "Tracking number",
     lookup: "Parcel lookup", parcelUuid: "Parcel ID", search: "Find parcel", status: "Status",
@@ -29,6 +30,7 @@ const copy = {
     loading: "جارٍ تحميل البيانات…", refresh: "تحديث", denied: "لا يملك هذا الحساب صلاحية الوصول إلى هذه البيانات. اطلب من المسؤول مراجعة صلاحيات الدور.", error: "تعذر تحميل الخدمة. تحقق من تشغيل API ثم حدّث الصفحة.", stations: "المحطات المتنقلة", cities: "مدن الخدمة", merchants: "التجار", drivers: "السائقون", vehicles: "المركبات",
     receive: "استلام في المحطة", sort: "فرز الطرد", tracking: "رقم التتبع", version: "إصدار الطرد الحالي", lane: "مسار الفرز (اختياري)", submit: "إرسال المسح", busy: "جارٍ الحفظ…", result: "آخر نتيجة", done: "تم حفظ المسح", manifest: "إنشاء بيان إرسال", destination: "معرّف محطة الوجهة", open: "إنشاء البيان", source: "محطتك المسندة", noStation: "لا توجد محطة مسندة لهذا المستخدم. يتطلب إنشاء البيان محطة مصدر.",
     manifestLookup: "استلام البيان ومراجعة الفروقات", manifestId: "معرّف البيان", loadManifest: "تحميل البيان", manifestStatus: "حالة البيان", expectedParcels: "الطرود المتوقعة", receivedParcels: "الطرود المستلمة", missingParcels: "الطرود المفقودة", extraParcels: "الطرود الإضافية", damagedParcels: "الطرود التالفة", noVariance: "لا توجد سجلات", receiptScan: "استلام طرد", parcelVersion: "إصدار الطرد الحالي", condition: "حالة الطرد", normalCondition: "سليم", damagedCondition: "تالف", recordReceipt: "تسجيل الاستلام", closeReceipt: "إغلاق الاستلام وتسجيل الطرود المفقودة", receiptClosed: "تم إغلاق استلام البيان", manifestLoadError: "تعذر تحميل البيان.", offlineManifestReceipt: "حُفظ استلام البيان على هذا الجهاز. سيرتفع بالترتيب عند عودة الاتصال.",
+    inventory: "مخزون المحطات الحالي", inventoryHint: "يعرض الطرود الموجودة فعلياً في المحطات. لا يشمل الطرود أثناء النقل أو مع السائقين.", inventoryStatus: "تصفية حسب الحالة", inventoryTracking: "تصفية حسب رقم التتبع", loadInventory: "تحميل المخزون", inventoryEmpty: "لا توجد طرود في المحطة تطابق عوامل التصفية.", previousPage: "السابق", nextPage: "التالي", inventoryPage: "عرض", inventoryOf: "من", inventoryZone: "منطقة الوجهة", inventoryUpdated: "آخر تحديث", inventoryStatusAll: "كل حالات المحطة", inventoryAtOrigin: "في محطة الإرسال", inventorySorted: "تم الفرز", inventoryAtDestination: "في محطة الوجهة", inventoryReady: "جاهز للاستلام",
     offlineSync: "مزامنة المسوحات دون اتصال", online: "متصل", offline: "غير متصل", pendingScans: "مسوحات معلقة", failedScans: "تحتاج إلى مراجعة", manifestReceiptLabel: "استلام البيان", syncNow: "مزامنة المسوحات", syncing: "جارٍ التزامن…", lastSync: "آخر مزامنة ناجحة", neverSynced: "لم تتم المزامنة بعد", queuedNotice: "حُفظ المسح على هذا الجهاز. سيرتفع عند عودة الاتصال.", scanNeedsReview: "يحتاج هذا المسح إلى مراجعة. تحقق من حالة الطرد الحالية قبل تسجيل مسح آخر.", removeScan: "حذف", offlineStorageUnavailable: "تعذر حفظ المسح دون اتصال على هذا الجهاز. لم تتم إضافته إلى قائمة الانتظار.",
     shipment: "تسجيل شحنة", sender: "معرّف العميل المرسل", recipient: "معرّف العميل المستلم", origin: "معرّف محطة الإرسال", destinationStation: "معرّف محطة الوجهة", merchantId: "معرّف التاجر", create: "تسجيل الطرد", created: "تم تسجيل الطرد", parcelId: "معرّف الطرد", trackingId: "رقم التتبع",
     lookup: "البحث عن طرد", parcelUuid: "معرّف الطرد", search: "بحث", status: "الحالة",
@@ -148,6 +150,11 @@ function Warehouse({ token, identity, language }: { token: string; identity: Ide
   const [busy, setBusy] = useState(false);
   const [manifestSummary, setManifestSummary] = useState<Resource | null>(null);
   const [manifestId, setManifestId] = useState("");
+  const [inventory, setInventory] = useState<Resource | null>(null);
+  const [inventoryStatusFilter, setInventoryStatusFilter] = useState("");
+  const [inventoryTrackingFilter, setInventoryTrackingFilter] = useState("");
+  const [inventoryOffset, setInventoryOffset] = useState(0);
+  const [inventoryBusy, setInventoryBusy] = useState(false);
   const [online, setOnline] = useState(() => navigator.onLine);
   const [syncing, setSyncing] = useState(false);
   const [queue, setQueue] = useState<OutboxAction[]>([]);
@@ -157,6 +164,9 @@ function Warehouse({ token, identity, language }: { token: string; identity: Ide
     catch { return null; }
   });
   const syncingRef = useRef(false);
+  const inventoryItems = Array.isArray(inventory?.items) ? inventory.items as Resource[] : [];
+  const inventoryTotal = Number(inventory?.total ?? 0);
+  const inventoryLimit = Number(inventory?.limit ?? 50);
 
   const refreshQueue = useCallback(async () => {
     try {
@@ -258,6 +268,18 @@ function Warehouse({ token, identity, language }: { token: string; identity: Ide
     await removeWarehouseAction(action.id, identity.id);
     await refreshQueue();
   }
+  async function loadInventory(offset = 0) {
+    setInventoryBusy(true);
+    try {
+      const params = new URLSearchParams({ offset: String(offset), limit: "50" });
+      if (inventoryStatusFilter) params.set("status", inventoryStatusFilter);
+      if (inventoryTrackingFilter.trim()) params.set("tracking_number", inventoryTrackingFilter.trim());
+      const data = await apiRequest<Resource>(`/warehouse/inventory?${params.toString()}`, token);
+      setInventory(data); setInventoryOffset(offset);
+    } catch (error) {
+      setResult(error instanceof Error && error.message === "permission_denied" ? t.denied : error instanceof Error ? error.message : t.error);
+    } finally { setInventoryBusy(false); }
+  }
   async function createManifest(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); const formElement = event.currentTarget; const form = new FormData(formElement); setBusy(true); setResult("");
     try {
@@ -350,6 +372,25 @@ function Warehouse({ token, identity, language }: { token: string; identity: Ide
       <button className="secondary-button" onClick={() => void syncQueue()} disabled={!online || syncing || !queue.some((item) => item.state === "pending")}>{syncing ? t.syncing : t.syncNow}</button>
       {storageError && <p className="form-error">{t.offlineStorageUnavailable}</p>}
       {queue.length > 0 && <div className="resource-list">{queue.map((action) => <article className="resource-row" key={action.id}><strong>{action.path.startsWith("/warehouse/manifests/") ? `${t.manifestReceiptLabel}: ` : ""}{action.payload.tracking_number}</strong><span>{action.state === "failed" ? `${t.scanNeedsReview} · ${action.last_error ?? ""}` : t.pendingScans}</span>{action.state === "failed" && <button className="secondary-button" onClick={() => void discardFailedScan(action)}>{t.removeScan}</button>}</article>)}</div>}
+    </section>
+    <section className="info-card workflow-card">
+      <div className="section-heading"><h2>{t.inventory}</h2><button className="secondary-button" onClick={() => void loadInventory()} disabled={inventoryBusy}>{inventoryBusy ? t.loading : t.loadInventory}</button></div>
+      <p className="helper-copy">{t.inventoryHint}</p>
+      <form className="action-form two-column" onSubmit={(event) => { event.preventDefault(); void loadInventory(); }}>
+        <label className="workspace-field"><span>{t.inventoryStatus}</span><select value={inventoryStatusFilter} onChange={(event) => setInventoryStatusFilter(event.target.value)}><option value="">{t.inventoryStatusAll}</option><option value="at_origin_station">{t.inventoryAtOrigin}</option><option value="sorted">{t.inventorySorted}</option><option value="at_destination_station">{t.inventoryAtDestination}</option><option value="ready_for_collection">{t.inventoryReady}</option></select></label>
+        <Field label={t.inventoryTracking} name="inventory_tracking" value={inventoryTrackingFilter} onChange={setInventoryTrackingFilter} />
+        <button className="secondary-button" disabled={inventoryBusy}>{t.loadInventory}</button>
+      </form>
+      {inventory && <>
+        <p>{t.inventoryPage} {inventoryTotal === 0 ? 0 : inventoryOffset + 1}–{Math.min(inventoryOffset + inventoryItems.length, inventoryTotal)} {t.inventoryOf} {inventoryTotal}</p>
+        {inventoryItems.length ? <div className="resource-list">{inventoryItems.map((item) => <article className="resource-row" key={String(item.id)}>
+          <strong>{String(item.tracking_number)}</strong>
+          <span>{String(item.station_code)} · {String(item.station_name)} · {inventoryStatusLabel(t, String(item.status))}</span>
+          <span>{t.inventoryZone}: {String(language === "ar" ? item.destination_zone_name_ar ?? item.destination_zone_name_en ?? "—" : item.destination_zone_name_en ?? "—")} ({String(item.destination_zone_code ?? "—")})</span>
+          <span>{t.inventoryUpdated}: {Number.isNaN(Date.parse(String(item.updated_at))) ? "—" : new Date(String(item.updated_at)).toLocaleString(language === "ar" ? "ar" : "en")}</span>
+        </article>)}</div> : <p>{t.inventoryEmpty}</p>}
+        <div className="section-heading"><button className="secondary-button" onClick={() => void loadInventory(Math.max(0, inventoryOffset - inventoryLimit))} disabled={inventoryBusy || inventoryOffset === 0}>{t.previousPage}</button><button className="secondary-button" onClick={() => void loadInventory(inventoryOffset + inventoryLimit)} disabled={inventoryBusy || inventoryOffset + inventoryItems.length >= inventoryTotal}>{t.nextPage}</button></div>
+      </>}
     </section>
     <div className="ops-grid">
       <section className="info-card workflow-card"><h2>{t.receive}</h2><form className="action-form" onSubmit={(e) => void scan(e, "/warehouse/local-receipts")}><Field label={t.tracking} name="tracking_number" required /><Field label={t.version} name="expected_version" type="number" min="1" defaultValue="1" required /><button className="primary-button" disabled={busy}>{busy ? t.busy : t.submit}</button></form></section>
@@ -586,4 +627,14 @@ function Field(props: { label: string; name: string; required?: boolean; type?: 
 
 function displayTrackingNumbers(value: unknown, emptyLabel: string): string {
   return Array.isArray(value) && value.length ? value.map(String).join(", ") : emptyLabel;
+}
+
+function inventoryStatusLabel(labels: typeof copy.en, status: string): string {
+  switch (status) {
+    case "at_origin_station": return labels.inventoryAtOrigin;
+    case "sorted": return labels.inventorySorted;
+    case "at_destination_station": return labels.inventoryAtDestination;
+    case "ready_for_collection": return labels.inventoryReady;
+    default: return status;
+  }
 }
