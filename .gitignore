@@ -13,6 +13,7 @@ node_modules/
 dist/
 **/.gradle/
 .gradle-home/
+.gradle-user-home/
 **/build/
 **/local.properties
 client/unified/android/app/google-services.json
