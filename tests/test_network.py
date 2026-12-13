@@ -502,6 +502,7 @@ def test_merchant_parcel_label_and_tenant_isolation(client, db_session):
         "/api/v1/parcels",
         json={
             "merchant_id": merchant["id"],
+            "tracking_number": "=SUM(1,1)",
             "sender_id": sender["id"],
             "recipient_id": recipient["id"],
             "origin_station_id": str(origin.id),
@@ -511,7 +512,7 @@ def test_merchant_parcel_label_and_tenant_isolation(client, db_session):
         headers=seller_headers,
     )
     assert parcel.status_code == 201, parcel.text
-    assert len(parcel.json()["tracking_number"]) == 32
+    assert parcel.json()["tracking_number"] == "=SUM(1,1)"
     bulk_url = f"/api/v1/merchants/{merchant['id']}/parcels/bulk"
     bulk_row = {
         "sender_id": sender["id"],
@@ -547,6 +548,25 @@ def test_merchant_parcel_label_and_tenant_isolation(client, db_session):
     assert limited_page.json()["total"] == 3
     assert len(limited_page.json()["items"]) == 1
     assert client.get(merchant_parcels_url, headers=outsider_headers).status_code == 404
+    shipment_export = client.get(
+        merchant_parcels_url + "/export.csv?limit=10", headers=seller_headers
+    )
+    assert shipment_export.status_code == 200
+    assert shipment_export.headers["content-type"].startswith("text/csv")
+    assert shipment_export.headers["cache-control"] == "no-store"
+    assert shipment_export.content.startswith(b"\xef\xbb\xbf")
+    export_text = shipment_export.content.decode("utf-8-sig")
+    assert "tracking_number,status,version,created_at" in export_text
+    assert "'=SUM(1,1)" in export_text
+    assert "sender_id" not in export_text and sender["id"] not in export_text
+    assert (
+        client.get(merchant_parcels_url + "/export.csv", headers=outsider_headers).status_code
+        == 404
+    )
+    invalid_limit_export = client.get(
+        merchant_parcels_url + "/export.csv?limit=2001", headers=seller_headers
+    )
+    assert invalid_limit_export.status_code == 422
     label = client.get(f"/api/v1/parcels/{parcel.json()['id']}/label", headers=seller_headers)
     assert label.status_code == 200
     assert label.json()["qr_payload"] == parcel.json()["tracking_number"]

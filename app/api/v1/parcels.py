@@ -1,6 +1,7 @@
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi.responses import Response
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -127,6 +128,66 @@ def list_merchant_parcels(
         total=total,
         offset=offset,
         limit=limit,
+    )
+
+
+@router.get(
+    "/merchants/{merchant_id}/parcels/export.csv",
+    response_class=Response,
+    tags=["merchants"],
+    summary="Export a merchant's shipment references as CSV",
+)
+def export_merchant_parcels_csv(
+    merchant_id: UUID,
+    limit: int = Query(default=2000, ge=1, le=2000),
+    offset: int = Query(default=0, ge=0),
+    db: Session = Depends(get_db),
+    user: User = Depends(require_permission("parcel.read")),
+):
+    """Export shipment references only; customer names and contact details are excluded."""
+    import csv
+    import io
+
+    from app.models.network import Merchant
+
+    permission_keys = {p.key for role in user.roles for p in role.permissions}
+    is_member = db.execute(
+        select(merchant_users.c.user_id).where(
+            merchant_users.c.merchant_id == merchant_id,
+            merchant_users.c.user_id == user.id,
+        )
+    ).first()
+    if db.get(Merchant, merchant_id) is None or (
+        "merchant.manage" not in permission_keys and is_member is None
+    ):
+        raise HTTPException(status_code=404, detail="merchant_not_found")
+
+    parcels = db.scalars(
+        select(Parcel)
+        .where(Parcel.merchant_id == merchant_id)
+        .order_by(Parcel.created_at.desc(), Parcel.id)
+        .offset(offset)
+        .limit(limit)
+    )
+    output = io.StringIO(newline="")
+    writer = csv.writer(output, lineterminator="\r\n")
+    writer.writerow(["tracking_number", "status", "version", "created_at"])
+    for parcel in parcels:
+        tracking_number = parcel.tracking_number
+        if tracking_number.lstrip(" \t\r\n").startswith(("=", "+", "-", "@")):
+            tracking_number = "'" + tracking_number
+        writer.writerow(
+            [tracking_number, str(parcel.status), parcel.version, parcel.created_at.isoformat()]
+        )
+    return Response(
+        content="\ufeff" + output.getvalue(),
+        media_type="text/csv; charset=utf-8",
+        headers={
+            "Content-Disposition": (
+                f'attachment; filename="al-ramsha-merchant-{merchant_id}-shipments.csv"'
+            ),
+            "Cache-Control": "no-store",
+        },
     )
 
 
