@@ -1,6 +1,6 @@
 from fastapi import APIRouter
 
-from app.api.v1 import auth, driver, finance, health, media, network, operations, parcels, warehouse
+from app.api.v1 import auth, driver, finance, health, media, network, operations, parcels, support, warehouse
 
 api_router = APIRouter()
 api_router.include_router(health.router)
@@ -13,3 +13,4 @@ api_router.include_router(network.router)
 api_router.include_router(operations.router)
 api_router.include_router(media.router)
 api_router.include_router(finance.router)
+api_router.include_router(support.router)

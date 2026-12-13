@@ -44,6 +44,7 @@ from app.models.network import (
     Vehicle,
 )
 from app.models.operations import StationSession, StationSessionScan
+from app.models.support import SupportMessage, SupportTicket
 from app.models.parcel import (
     Customer,
     CustomerPickupQRProof,
@@ -114,6 +115,8 @@ __all__ = [
     "StationSchedule",
     "StationSession",
     "StationSessionScan",
+    "SupportMessage",
+    "SupportTicket",
     "SettlementItem",
     "SubscriptionPlan",
     "SubscriptionInvoice",
