@@ -57,7 +57,7 @@ If the test service has been idle, its first request may take longer while the f
 ## Operational recovery
 
 - Check API readiness at `/api/v1/health/ready`; API docs are available at `/docs` only where enabled.
-- Database migrations run from the project folder with `alembic upgrade head` after setting `DATABASE_URL` (PowerShell virtual-environment command: ` .\.venv\Scripts\alembic.exe upgrade head `). Do not manually edit the migration revision table.
+- Database migrations run from the project folder with `alembic upgrade head` after setting `DATABASE_URL` (PowerShell virtual-environment command: `.\.venv\Scripts\alembic.exe upgrade head`). Do not manually edit the migration revision table.
 - Production backups use `scripts/backup_production.sh` and should be scheduled only after provider credentials and a low-traffic maintenance window are configured. The script briefly stops API writes. Verify recovery with `scripts/verify_production_backup.sh`, which restores into a disposable PostgreSQL container.
 - For production incidents, the named accountable manager is `mdweeb5star@gmail.com`; use the organization's approved incident and after-hours process once configured.
 
