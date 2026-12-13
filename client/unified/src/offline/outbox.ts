@@ -25,9 +25,29 @@ export type OutboxAction = {
   last_error: string | null;
 };
 
+export type DriverAttemptValues = {
+  outcome: "failed";
+  failure_reason: "recipient_unavailable" | "other";
+  notes: string;
+};
+
+export type DriverAttemptAction = {
+  id: string;
+  user_id: string;
+  run_id: string;
+  parcel_id: string;
+  expected_parcel_version: number;
+  values: DriverAttemptValues;
+  created_at: string;
+  attempts: number;
+  state: "pending" | "failed";
+  last_error: string | null;
+};
+
 const DATABASE_NAME = "alramsha-offline-outbox";
-const DATABASE_VERSION = 1;
+const DATABASE_VERSION = 2;
 const STORE_NAME = "warehouse_actions";
+const DRIVER_STORE_NAME = "driver_actions";
 
 function openOutbox(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -42,6 +62,10 @@ function openOutbox(): Promise<IDBDatabase> {
         const store = db.createObjectStore(STORE_NAME, { keyPath: "id" });
         store.createIndex("user_id", "user_id", { unique: false });
       }
+      if (!db.objectStoreNames.contains(DRIVER_STORE_NAME)) {
+        const store = db.createObjectStore(DRIVER_STORE_NAME, { keyPath: "id" });
+        store.createIndex("user_id", "user_id", { unique: false });
+      }
     };
     request.onsuccess = () => {
       request.result.onversionchange = () => request.result.close();
@@ -49,6 +73,88 @@ function openOutbox(): Promise<IDBDatabase> {
     };
     request.onerror = () => reject(request.error ?? new Error("offline_storage_open_failed"));
   });
+}
+
+export async function listDriverAttemptActions(userId: string): Promise<DriverAttemptAction[]> {
+  const db = await openOutbox();
+  try {
+    const transaction = db.transaction(DRIVER_STORE_NAME, "readonly");
+    const request = transaction.objectStore(DRIVER_STORE_NAME).index("user_id").getAll(userId);
+    const rows = await new Promise<DriverAttemptAction[]>((resolve, reject) => {
+      request.onsuccess = () => resolve(request.result as DriverAttemptAction[]);
+      request.onerror = () => reject(request.error ?? new Error("offline_storage_read_failed"));
+    });
+    await transactionDone(transaction);
+    return rows.sort((a, b) => a.created_at.localeCompare(b.created_at));
+  } finally { db.close(); }
+}
+
+export async function saveDriverAttemptAction(action: DriverAttemptAction): Promise<void> {
+  const db = await openOutbox();
+  try {
+    const transaction = db.transaction(DRIVER_STORE_NAME, "readwrite");
+    transaction.objectStore(DRIVER_STORE_NAME).put(action);
+    await transactionDone(transaction);
+  } finally { db.close(); }
+}
+
+export async function removeDriverAttemptAction(id: string, userId: string): Promise<void> {
+  const db = await openOutbox();
+  try {
+    const transaction = db.transaction(DRIVER_STORE_NAME, "readwrite");
+    const store = transaction.objectStore(DRIVER_STORE_NAME);
+    const request = store.get(id);
+    request.onsuccess = () => {
+      const action = request.result as DriverAttemptAction | undefined;
+      if (action?.user_id === userId) store.delete(id);
+    };
+    await transactionDone(transaction);
+  } finally { db.close(); }
+}
+
+export type DriverSyncResult = { completed: number; markedForReview: number; deferred: boolean };
+
+/** Replays failed delivery records in capture order; successful delivery/payment is never queued offline. */
+export async function synchronizeDriverAttemptActions(
+  userId: string,
+  submit: (action: DriverAttemptAction) => Promise<unknown>,
+): Promise<DriverSyncResult> {
+  const actions = await listDriverAttemptActions(userId);
+  const result: DriverSyncResult = { completed: 0, markedForReview: 0, deferred: false };
+  const blockedParcels = new Set<string>();
+  for (const action of actions) {
+    if (action.state === "failed") { blockedParcels.add(action.parcel_id); continue; }
+    if (blockedParcels.has(action.parcel_id)) {
+      await saveDriverAttemptAction({ ...action, state: "failed", last_error: "parcel_sequence_blocked" });
+      result.markedForReview += 1;
+      result.deferred = true;
+      continue;
+    }
+    try {
+      await submit(action);
+      await removeDriverAttemptAction(action.id, userId);
+      result.completed += 1;
+    } catch (cause) {
+      const status = typeof cause === "object" && cause !== null && "status" in cause
+        ? Number((cause as { status: unknown }).status)
+        : null;
+      const permanent = status !== null && status >= 400 && status < 500 && status !== 401 && status !== 429;
+      await saveDriverAttemptAction({
+        ...action,
+        attempts: action.attempts + 1,
+        state: permanent ? "failed" : "pending",
+        last_error: cause instanceof Error ? cause.message : "sync_failed",
+      });
+      if (permanent) {
+        result.markedForReview += 1;
+        blockedParcels.add(action.parcel_id);
+        continue;
+      }
+      result.deferred = true;
+      break;
+    }
+  }
+  return result;
 }
 
 function transactionDone(transaction: IDBTransaction): Promise<void> {

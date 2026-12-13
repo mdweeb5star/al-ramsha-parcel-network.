@@ -2,10 +2,15 @@ import "fake-indexeddb/auto";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
   listWarehouseActions,
+  listDriverAttemptActions,
   removeWarehouseAction,
+  removeDriverAttemptAction,
   saveWarehouseAction,
+  saveDriverAttemptAction,
   synchronizeWarehouseActions,
+  synchronizeDriverAttemptActions,
   type OutboxAction,
+  type DriverAttemptAction,
 } from "./outbox";
 
 const databaseName = "alramsha-offline-outbox";
@@ -34,6 +39,16 @@ function action(overrides: Partial<OutboxAction> = {}): OutboxAction {
     attempts: 0,
     state: "pending",
     last_error: null,
+    ...overrides,
+  };
+}
+
+function driverAction(overrides: Partial<DriverAttemptAction> = {}): DriverAttemptAction {
+  return {
+    id: "driver-event-one", user_id: "driver-one", run_id: "run-one", parcel_id: "parcel-one",
+    expected_parcel_version: 3,
+    values: { outcome: "failed", failure_reason: "recipient_unavailable", notes: "Recipient unavailable" },
+    created_at: "2026-12-07T10:00:00.000Z", attempts: 0, state: "pending", last_error: null,
     ...overrides,
   };
 }
@@ -131,6 +146,41 @@ describe("warehouse offline outbox", () => {
     expect(await listWarehouseActions("operator-one")).toMatchObject([
       { id: "event-one", state: "pending", attempts: 1 },
       { id: "event-two", state: "pending", attempts: 0 },
+    ]);
+  });
+});
+
+describe("driver failed-attempt outbox", () => {
+  beforeEach(async () => { await deleteOutbox(); });
+
+  it("persists failed attempts by driver and only permits the owner to discard", async () => {
+    await saveDriverAttemptAction(driverAction());
+    await removeDriverAttemptAction("driver-event-one", "another-driver");
+    expect(await listDriverAttemptActions("driver-one")).toHaveLength(1);
+    await removeDriverAttemptAction("driver-event-one", "driver-one");
+    expect(await listDriverAttemptActions("driver-one")).toEqual([]);
+  });
+
+  it("replays the same event once and removes an accepted attempt", async () => {
+    const original = driverAction();
+    await saveDriverAttemptAction(original);
+    const submitted: DriverAttemptAction[] = [];
+    const result = await synchronizeDriverAttemptActions("driver-one", async (row) => { submitted.push(row); });
+    expect(result).toEqual({ completed: 1, markedForReview: 0, deferred: false });
+    expect(submitted).toEqual([original]);
+    expect(await listDriverAttemptActions("driver-one")).toEqual([]);
+  });
+
+  it("marks a stale attempt for review and does not replay later attempts for that parcel", async () => {
+    await saveDriverAttemptAction(driverAction());
+    await saveDriverAttemptAction(driverAction({ id: "driver-event-two", created_at: "2026-12-07T10:01:00.000Z" }));
+    const result = await synchronizeDriverAttemptActions("driver-one", async (row) => {
+      if (row.id === "driver-event-one") throw Object.assign(new Error("stale_parcel_version"), { status: 409 });
+    });
+    expect(result).toEqual({ completed: 0, markedForReview: 2, deferred: true });
+    expect(await listDriverAttemptActions("driver-one")).toMatchObject([
+      { id: "driver-event-one", state: "failed", attempts: 1 },
+      { id: "driver-event-two", state: "failed", last_error: "parcel_sequence_blocked" },
     ]);
   });
 });

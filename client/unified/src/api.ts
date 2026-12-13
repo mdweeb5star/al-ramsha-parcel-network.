@@ -244,7 +244,7 @@ export function readDeliveryRun(token: string, runId: string): Promise<DeliveryR
 export function submitDeliveryAttempt(
   token: string,
   runId: string,
-  parcel: DeliveryRunParcel,
+  parcel: Pick<DeliveryRunParcel, "parcel_id" | "parcel_version">,
   values: { outcome: "delivered" | "failed"; proof_qr?: string; home_delivery_payment_method?: string; failure_reason?: "recipient_unavailable" | "other"; notes?: string },
   clientEventId: string,
 ): Promise<DeliveryAttemptResult> {

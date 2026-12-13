@@ -26,6 +26,7 @@ import {
   type Station,
   type StationSession,
 } from "../../api";
+import { listDriverAttemptActions, saveDriverAttemptAction, synchronizeDriverAttemptActions, type DriverAttemptAction } from "../../offline/outbox";
 
 type Language = "en" | "ar";
 type AttemptValues = {
@@ -57,7 +58,7 @@ const text = {
     failureReason: "Failure reason", unavailable: "Not available to receive", other: "Other", notes: "Driver notes", submit: "Record attempt",
     saving: "Recording…", qrRequired: "Enter the QR value scanned from the recipient.", notesRequired: "Add a note explaining the failed delivery.",
     paymentMethodRequired: "Enter the method used to collect the recipient’s door fee.", attemptSaved: "Attempt recorded", feeRecorded: "Door payment recorded",
-    noAttempt: "No attempts remain for this parcel.", onlineOnly: "Delivery attempts require a live connection. The server confirms each attempt and applies the two-attempt limit.",
+    noAttempt: "No attempts remain for this parcel.", onlineOnly: "Successful delivery and fee collection need a live connection. Failed attempts can be queued offline and confirmed by the server when synced.", queuedOffline: "Failed attempt saved on this device. It will sync when online; the server will verify the current parcel state and attempt limit.", pendingOffline: "This parcel already has a queued attempt. Sync it before adding another attempt.", offlineActions: "Offline failed attempts", syncOffline: "Sync failed attempts", syncingOffline: "Syncing…", reviewOffline: "A saved attempt needs review. Refresh the run before recording another attempt.", pendingCount: "pending", reviewCount: "needs review", online: "Online", offline: "Offline", offlineStorageUnavailable: "This device could not save the attempt offline. Nothing was queued.",
     loadRunsError: "Could not load assigned delivery runs.", actionError: "Could not record the delivery attempt.", stale: "The parcel changed since this run was loaded. Refresh the run before recording another attempt.",
     deliveredFee: "Fee recorded", merchantFeeBilled: "Added to the merchant subscription invoice", statusLabel: "Status", refreshRun: "Refresh run", selectRun: "View run",
     shift: "Driver shift", startShift: "Start shift", endShift: "End shift", shiftActive: "Shift active", shiftInactive: "No active shift",
@@ -84,7 +85,7 @@ const text = {
     failureReason: "سبب التعذر", unavailable: "غير متاح للاستلام", other: "أخرى", notes: "ملاحظات السائق", submit: "تسجيل المحاولة",
     saving: "جارٍ التسجيل…", qrRequired: "أدخل قيمة QR التي مسحتها من المستلم.", notesRequired: "أضف ملاحظة تشرح تعذر التوصيل.",
     paymentMethodRequired: "أدخل طريقة تحصيل رسم التوصيل من المستلم.", attemptSaved: "تم تسجيل المحاولة", feeRecorded: "تم تسجيل الدفع عند الباب",
-    noAttempt: "لا توجد محاولات متبقية لهذا الطرد.", onlineOnly: "تتطلب محاولات التوصيل اتصالاً مباشراً. يؤكد الخادم كل محاولة ويطبق حد المحاولتين.",
+    noAttempt: "لا توجد محاولات متبقية لهذا الطرد.", onlineOnly: "يتطلب تأكيد التسليم الناجح وتحصيل الرسوم اتصالاً مباشراً. يمكن حفظ محاولات الفشل دون اتصال ثم يتحقق الخادم من حالة الطرد وحد المحاولتين عند المزامنة.", queuedOffline: "حُفظت محاولة الفشل على هذا الجهاز. ستتم مزامنتها عند عودة الاتصال، وسيتحقق الخادم من حالة الطرد وحد المحاولتين.", pendingOffline: "توجد محاولة معلقة لهذا الطرد. قم بمزامنتها قبل تسجيل محاولة أخرى.", offlineActions: "محاولات الفشل غير المتصلة", syncOffline: "مزامنة محاولات الفشل", syncingOffline: "جارٍ المزامنة…", reviewOffline: "تحتاج محاولة محفوظة إلى المراجعة. حدّث الجولة قبل تسجيل محاولة أخرى.", pendingCount: "معلقة", reviewCount: "تحتاج مراجعة", online: "متصل", offline: "غير متصل", offlineStorageUnavailable: "تعذر حفظ المحاولة دون اتصال على هذا الجهاز. لم يتم وضعها في قائمة الانتظار.",
     loadRunsError: "تعذر تحميل جولات التوصيل المسندة.", actionError: "تعذر تسجيل محاولة التوصيل.", stale: "تغيرت حالة الطرد منذ تحميل الجولة. حدّث الجولة قبل تسجيل محاولة أخرى.",
     deliveredFee: "تم تسجيل الرسم", merchantFeeBilled: "أُضيف إلى فاتورة اشتراك التاجر", statusLabel: "الحالة", refreshRun: "تحديث الجولة", selectRun: "عرض الجولة",
     shift: "وردية السائق", startShift: "بدء الوردية", endShift: "إنهاء الوردية", shiftActive: "الوردية نشطة", shiftInactive: "لا توجد وردية نشطة",
@@ -117,6 +118,9 @@ export function DriverWorkspace({ token, language }: { token: string; language: 
   const [busyAction, setBusyAction] = useState(false);
   const [notice, setNotice] = useState("");
   const [actionError, setActionError] = useState("");
+  const [driverQueue, setDriverQueue] = useState<DriverAttemptAction[]>([]);
+  const [online, setOnline] = useState(navigator.onLine);
+  const [syncingOffline, setSyncingOffline] = useState(false);
   const pendingEvents = useRef<Record<string, string>>({});
   const t = text[language];
 
@@ -156,7 +160,37 @@ export function DriverWorkspace({ token, language }: { token: string; language: 
     }
   }, [token]);
 
+  const refreshDriverQueue = useCallback(async (userId: string) => {
+    try { setDriverQueue(await listDriverAttemptActions(userId)); }
+    catch { setActionError(t.offlineStorageUnavailable); }
+  }, [t.offlineStorageUnavailable]);
+
+  const syncDriverQueue = useCallback(async () => {
+    if (!home || !navigator.onLine || syncingOffline) return;
+    setSyncingOffline(true);
+    try {
+      const result = await synchronizeDriverAttemptActions(home.user_id, (action) =>
+        submitDeliveryAttempt(token, action.run_id, { parcel_id: action.parcel_id, parcel_version: action.expected_parcel_version }, action.values, action.id),
+      );
+      await refreshDriverQueue(home.user_id);
+      if (selectedRunId && result.completed) {
+        await loadRun(selectedRunId);
+        try { setRuns(await readDeliveryRuns(token)); } catch { /* Keep the last loaded run list. */ }
+      }
+      if (result.markedForReview) setActionError(t.reviewOffline);
+    } finally { setSyncingOffline(false); }
+  }, [home, loadRun, refreshDriverQueue, selectedRunId, syncingOffline, t.reviewOffline, token]);
+
   useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    if (!home) return;
+    void refreshDriverQueue(home.user_id);
+    const onlineAgain = () => { setOnline(true); void syncDriverQueue(); };
+    const offlineNow = () => setOnline(false);
+    window.addEventListener("online", onlineAgain);
+    window.addEventListener("offline", offlineNow);
+    return () => { window.removeEventListener("online", onlineAgain); window.removeEventListener("offline", offlineNow); };
+  }, [home, refreshDriverQueue, syncDriverQueue]);
   useEffect(() => {
     let current = true;
     if (!activeShift) { setIntakeStations([]); return () => { current = false; }; }
@@ -277,12 +311,45 @@ export function DriverWorkspace({ token, language }: { token: string; language: 
 
   async function recordAttempt(event: FormEvent<HTMLFormElement>, parcel: DeliveryRunParcel, values: AttemptValues) {
     event.preventDefault();
+    const formElement = event.currentTarget;
     setBusyParcelId(parcel.parcel_id);
     setActionError("");
     setNotice("");
     const eventKey = `${runDetail?.id}:${parcel.parcel_id}`;
     const eventId = pendingEvents.current[eventKey] ?? crypto.randomUUID();
     pendingEvents.current[eventKey] = eventId;
+    if (!navigator.onLine) {
+      if (values.outcome !== "failed") {
+        setActionError(t.onlineOnly);
+        setBusyParcelId("");
+        return;
+      }
+      try {
+        const existing = await listDriverAttemptActions(home!.user_id);
+        if (existing.some((item) => item.parcel_id === parcel.parcel_id && item.state === "pending")) {
+          setActionError(t.pendingOffline);
+          setBusyParcelId("");
+          return;
+        }
+        const action: DriverAttemptAction = {
+          id: eventId,
+          user_id: home!.user_id,
+          run_id: runDetail!.id,
+          parcel_id: parcel.parcel_id,
+          expected_parcel_version: parcel.parcel_version,
+          values: { outcome: "failed", failure_reason: values.failure_reason!, notes: values.notes! },
+          created_at: new Date().toISOString(), attempts: 0, state: "pending", last_error: null,
+        };
+        await saveDriverAttemptAction(action);
+        delete pendingEvents.current[eventKey];
+        await refreshDriverQueue(home!.user_id);
+        setNotice(t.queuedOffline);
+        formElement.reset();
+      } catch (error) {
+        setActionError(error instanceof Error && error.message === "offline_storage_unavailable" ? t.offlineStorageUnavailable : t.actionError);
+      } finally { setBusyParcelId(""); }
+      return;
+    }
     try {
       const result = await submitDeliveryAttempt(token, runDetail!.id, parcel, values, eventId);
       delete pendingEvents.current[eventKey];
@@ -341,6 +408,11 @@ export function DriverWorkspace({ token, language }: { token: string; language: 
             <strong>{weekdays[schedule.weekday]}</strong><span>{schedule.service_type}</span><span>{schedule.starts_at.slice(0, 5)}–{schedule.ends_at.slice(0, 5)}</span><span className="status-pill"><span className="status-dot" />{t.active}</span>
           </article>)}</div>
         )}
+      </section>
+      <section className="info-card offline-sync-card" aria-live="polite">
+        <div className="section-heading"><h2>{t.offlineActions}</h2><span className={`status-pill ${online ? "" : "sync-offline"}`}>{online ? t.online : t.offline}</span></div>
+        <p>{driverQueue.filter((item) => item.state === "pending").length} {t.pendingCount} · {driverQueue.filter((item) => item.state === "failed").length} {t.reviewCount}</p>
+        <button className="secondary-button" onClick={() => void syncDriverQueue()} disabled={!online || syncingOffline || !driverQueue.some((item) => item.state === "pending")}>{syncingOffline ? t.syncingOffline : t.syncOffline}</button>
       </section>
       <section className="schedule-section">
         <div className="section-heading"><h2>{t.shift}</h2></div>
