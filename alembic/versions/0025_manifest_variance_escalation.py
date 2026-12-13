@@ -5,7 +5,7 @@ from sqlalchemy import Uuid
 
 from alembic import op
 
-revision = "0025_manifest_variance_escalation"
+revision = "0025_variance_escalation"
 down_revision = "0024_customer_rate_refund_policy"
 branch_labels = None
 depends_on = None
