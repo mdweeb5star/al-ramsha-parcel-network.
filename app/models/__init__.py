@@ -44,7 +44,6 @@ from app.models.network import (
     Vehicle,
 )
 from app.models.operations import StationSession, StationSessionScan
-from app.models.support import SupportMessage, SupportTicket
 from app.models.parcel import (
     Customer,
     CustomerPickupQRProof,
@@ -56,6 +55,7 @@ from app.models.parcel import (
     ParcelMedia,
     ParcelStatus,
 )
+from app.models.support import SupportMessage, SupportTicket
 from app.models.warehouse import (
     CollectionBatch,
     CollectionBatchItem,

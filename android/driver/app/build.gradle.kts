@@ -7,7 +7,7 @@ plugins {
 
 android {
     namespace = "ly.alramsha.driver"
-    compileSdk = 37
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "ly.alramsha.driver"

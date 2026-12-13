@@ -76,7 +76,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v5
       - name: Assemble Android debug application
         working-directory: android/driver
-        run: ./gradlew :app:assembleDebug
+        run: bash ./gradlew :app:assembleDebug
 
   unified-android:
     runs-on: ubuntu-latest
@@ -104,8 +104,8 @@ jobs:
           java-version: "21"
       - uses: android-actions/setup-android@v4.0.4
         with:
-          packages: platforms;android-37 build-tools;37.0.0 platform-tools
+          packages: platforms;android-36 build-tools;36.0.0 platform-tools
       - uses: gradle/actions/setup-gradle@v5
       - name: Assemble unified Android application
         working-directory: client/unified/android
-        run: ./gradlew :app:assembleDebug
+        run: bash ./gradlew :app:assembleDebug
