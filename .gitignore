@@ -12,6 +12,7 @@ work/npm-*.tgz
 node_modules/
 dist/
 **/.gradle/
+.gradle-home/
 **/build/
 **/local.properties
 client/unified/android/app/google-services.json
