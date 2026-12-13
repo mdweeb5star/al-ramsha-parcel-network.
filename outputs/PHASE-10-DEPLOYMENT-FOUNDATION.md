@@ -38,6 +38,8 @@ The selected provider target and its deployment, network, DNS, TLS, and backup s
 5. Check `docker compose --env-file .env.production -f compose.production.yaml ps`, inspect migration/API/proxy logs, then verify `https://<SITE_ADDRESS>/api/v1/health/ready` and the public client.
 6. Configure and test encrypted backups for PostgreSQL, private media, and Caddy state. Perform a restore into an isolated environment before accepting production traffic.
 
+The repository includes `scripts/backup_production.sh` to quiesce API writes, create a PostgreSQL custom-format dump, archive private media and Caddy state, upload all three through encrypted Restic storage, apply the documented retention window, and check the repository. Initialize the Restic repository once with the protected credentials before the first scheduled run. This briefly stops API writes; select a low-traffic maintenance window before scheduling it. `scripts/verify_production_backup.sh` restores the latest snapshot to a disposable PostgreSQL 16 container, validates the media/Caddy archives, and never touches a live database. Both scripts require `/etc/alramsha/backup.env` and the Restic password file to be root-owned with mode `0600` or `0400`, a Restic repository, and provider credentials. CI checks their Bash syntax. These scripts are not yet evidence of an offsite backup: a real repository, credentials, first upload, restore drill, and alerting still need infrastructure setup.
+
 Do not use the example credentials or deploy until real secrets and the infrastructure controls above are in place.
 
 ## Decisions required to finish Phase 10
