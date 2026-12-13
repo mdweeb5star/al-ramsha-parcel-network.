@@ -11,7 +11,7 @@ type MerchantStation = { id: string; code: string; name: string };
 const copy = {
   en: {
     operations: "Operations workspace", warehouse: "Warehouse workspace", merchant: "Merchant workspace",
-    customer: "Customer workspace", finance: "Finance workspace", support: "Support workspace",
+    customer: "Customer workspace", finance: "Finance workspace", support: "Support workspace", administration: "Administration workspace",
     loading: "Loading live data…", refresh: "Refresh", denied: "This account cannot access this data. Ask an administrator to review its role permissions.",
     error: "Could not load this service. Confirm the API is running, then refresh.", stations: "Mobile stations", cities: "Service cities", merchants: "Merchants", drivers: "Drivers", vehicles: "Vehicles",
     receive: "Receive at station", sort: "Sort parcel", tracking: "Tracking number", version: "Current parcel version", lane: "Sort lane (optional)", submit: "Submit scan", busy: "Saving…", result: "Last result", done: "Scan saved", manifest: "Open dispatch manifest", destination: "Destination station ID", open: "Open manifest", source: "Your assigned station", noStation: "This user has no assigned station. Manifest creation needs a source station.",
@@ -29,9 +29,10 @@ const copy = {
     tableEmpty: "No records returned.", id: "ID", code: "Code", name: "Name", state: "Status", actions: "Actions",
     scheduleManager: "Mobile station schedules", scheduleStation: "Station", scheduleService: "Services", scheduleCollection: "Collection", scheduleDistribution: "Distribution", scheduleWeekdays: "Operating days", scheduleStart: "Starts at", scheduleEnd: "Ends at", scheduleCreate: "Add selected schedules", scheduleCreated: "Schedules saved", scheduleExisting: "Already configured", scheduleEmpty: "No schedule configured for this station.", scheduleMon: "Monday", scheduleTue: "Tuesday", scheduleWed: "Wednesday", scheduleThu: "Thursday", scheduleFri: "Friday", scheduleSat: "Saturday", scheduleSun: "Sunday", schedulePartial: "Some schedules could not be saved. Refresh and review the listed schedules.", inactive: "Inactive",
     provisionDriver: "Create driver account", driverName: "Driver full name", driverEmail: "Driver email", driverPhone: "Phone number", driverStation: "Mobile station", initialPassword: "Initial password (12 characters minimum)", createDriver: "Create driver", driverCreated: "Driver account created", passwordShareNote: "Share the initial password with the driver through a private channel. It is never displayed again.", chooseStation: "Select an active mobile station", driverCreateError: "Could not create the driver account. Check station, email, and permissions.",
+    userManagement: "User accounts", roleManagement: "Role permissions", userFullName: "Full name", userEmail: "Email", userPassword: "Initial password (12 characters minimum)", userRole: "Role", userStationCode: "Station code (optional)", createUser: "Create account", userCreated: "Account created", userActive: "Active", deactivate: "Deactivate", reactivate: "Reactivate", permissionLabel: "Permission", savePermissions: "Save role permissions", auditHistory: "Recent admin audit", adminFailure: "Could not load or save administration data. Check your permissions.", noAudit: "No administrative changes recorded.",
   },
   ar: {
-    operations: "مساحة العمليات", warehouse: "مساحة المستودع", merchant: "مساحة التاجر", customer: "مساحة العميل", finance: "المساحة المالية", support: "مساحة الدعم",
+    operations: "مساحة العمليات", warehouse: "مساحة المستودع", merchant: "مساحة التاجر", customer: "مساحة العميل", finance: "المساحة المالية", support: "مساحة الدعم", administration: "مساحة الإدارة",
     loading: "جارٍ تحميل البيانات…", refresh: "تحديث", denied: "لا يملك هذا الحساب صلاحية الوصول إلى هذه البيانات. اطلب من المسؤول مراجعة صلاحيات الدور.", error: "تعذر تحميل الخدمة. تحقق من تشغيل API ثم حدّث الصفحة.", stations: "المحطات المتنقلة", cities: "مدن الخدمة", merchants: "التجار", drivers: "السائقون", vehicles: "المركبات",
     receive: "استلام في المحطة", sort: "فرز الطرد", tracking: "رقم التتبع", version: "إصدار الطرد الحالي", lane: "مسار الفرز (اختياري)", submit: "إرسال المسح", busy: "جارٍ الحفظ…", result: "آخر نتيجة", done: "تم حفظ المسح", manifest: "إنشاء بيان إرسال", destination: "معرّف محطة الوجهة", open: "إنشاء البيان", source: "محطتك المسندة", noStation: "لا توجد محطة مسندة لهذا المستخدم. يتطلب إنشاء البيان محطة مصدر.",
     manifestLookup: "استلام البيان ومراجعة الفروقات", manifestId: "معرّف البيان", loadManifest: "تحميل البيان", manifestStatus: "حالة البيان", expectedParcels: "الطرود المتوقعة", receivedParcels: "الطرود المستلمة", missingParcels: "الطرود المفقودة", extraParcels: "الطرود الإضافية", damagedParcels: "الطرود التالفة", noVariance: "لا توجد سجلات", receiptScan: "استلام طرد", parcelVersion: "إصدار الطرد الحالي", condition: "حالة الطرد", normalCondition: "سليم", damagedCondition: "تالف", recordReceipt: "تسجيل الاستلام", closeReceipt: "إغلاق الاستلام وتسجيل الطرود المفقودة", receiptClosed: "تم إغلاق استلام البيان", manifestLoadError: "تعذر تحميل البيان.", offlineManifestReceipt: "حُفظ استلام البيان على هذا الجهاز. سيرتفع بالترتيب عند عودة الاتصال.",
@@ -44,11 +45,13 @@ const copy = {
     customerApi: "أنشئ حساباً إذا كان بريدك الإلكتروني مسجلاً مسبقاً ضمن جهة اتصال لدى الرمش. يجب تأكيد البريد. يعرض الحساب الطرود التي تكون فيها مرسلاً أو مستلماً فقط.", myParcels: "طرودي", trackParcel: "تتبع طرد", trackingNumber: "رقم التتبع", currentStatus: "الحالة الحالية", history: "سجل الحالات", trackingNotFound: "لم يُعثر على طرد بهذا الرقم.", workspaceApi: "لا يملك هذا الحساب صلاحية البحث عن الطرود.", tableEmpty: "لا توجد سجلات.", id: "المعرّف", code: "الرمز", name: "الاسم", state: "الحالة", actions: "الإجراءات",
     financeSetup: "المساحة المالية", configurations: "الإعدادات ذات الإصدارات", accountSetup: "دليل الحسابات", plans: "خطط الاشتراك", subscriptions: "اشتراكات التجار", addSubscription: "إنشاء اشتراك", startsOn: "تاريخ البدء", endsOn: "تاريخ الانتهاء", issueInvoice: "إصدار فاتورة", invoices: "الفواتير", invoicePeriodStart: "بداية فترة الفاتورة", invoicePeriodEnd: "نهاية فترة الفاتورة", recordInvoicePayment: "تسجيل سداد الفاتورة", paymentMethod: "طريقة الدفع", confirmInvoicePayment: "تأكد من سداد الفاتورة قبل تسجيل الدفع.", amount: "المبلغ", period: "الفترة", addAccount: "إنشاء حساب", addConfig: "حفظ مسودة إعداد", addPlan: "حفظ مسودة خطة", approve: "تفعيل (بموافقة مستخدم ثانٍ)", currency: "العملة (3 أحرف)", accountCode: "رمز الحساب", accountName: "اسم الحساب", accountType: "نوع الحساب", merchantUuid: "معرّف التاجر (لحساب التزام/ذمم خاص بالتاجر)", configKey: "مفتاح الإعداد", configJson: "قيمة JSON", configHint: "استخدم النموذج أدناه لربط الحسابات بالعملة. يتطلب النقد حساب أصول والإيراد حساب إيراد.", mappingSetup: "ربط الحسابات", mappingKey: "نوع الربط", mappingAccount: "الحساب المالي", saveMappingDraft: "حفظ مسودة الربط", feeMinor: "الرسوم الشهرية (وحدات الدفتر؛ 1 د.ل = 1000 وحدة)", allowance: "حد الطرود الشهري", effectiveFrom: "تاريخ السريان", month: "شهرياً", parcels: "طرداً/شهر", negotiated: "خطة بتسعير متفاوض عليه (غير مفعلة)", draft: "مسودة", active: "نشط", loadFinanceError: "تعذر تحميل إعداد المالية. تحقق من الصلاحيات وواجهة API.", saved: "تم الحفظ", noItems: "لا توجد سجلات بعد.", noLedger: "أدخل فقط الرسوم الشهرية والقواعد التي اعتمدها المالك. رسوم التوصيل المنزلي على المستلم هي 10 د.ل عند الباب؛ ورسوم التاجر تُضاف إلى الفاتورة الشهرية. تتطلب المصروفات ومدفوعات السائقين مبلغاً يدوياً وموافقة مستخدم ثانٍ.", vouchers: "المصروفات ومدفوعات السائقين", voucherKind: "نوع السند", operatingExpense: "مصروف تشغيلي", driverPayment: "دفعة سائق", amountMinor: "المبلغ (وحدات الدفتر؛ 1 د.ل = 1000 وحدة)", description: "الوصف", debitAccount: "حساب المصروف", creditAccount: "الحساب النقدي/الأصول", driverUuid: "معرّف مستخدم السائق (للدفعات فقط)", paymentReference: "مرجع الدفع", createVoucher: "إنشاء مسودة سند", approveVoucher: "موافقة", payVoucher: "تسجيل الدفع", trialBalance: "ميزان المراجعة", netDebit: "صافي المدين", noLedgerRows: "لا توجد قيود مرحلة بعد.", generalLedger: "دفتر الأستاذ العام", ledgerAccount: "الحساب", ledgerStart: "بداية الفترة", ledgerEnd: "نهاية الفترة", loadLedger: "تحميل دفتر الأستاذ", ledgerOpening: "صافي المدين الافتتاحي", ledgerDebits: "المدين خلال الفترة", ledgerCredits: "الدائن خلال الفترة", ledgerClosing: "صافي المدين الختامي", ledgerRunning: "صافي المدين المتراكم", ledgerEmpty: "لا توجد قيود لهذا الحساب والفترة.", reversals: "عكس القيود المالية", reversalSource: "القيد الأصلي المُرحّل", reversalReason: "سبب العكس", requestReversal: "طلب عكس كامل للقيد", reversalReference: "مرجع الاسترداد أو التصحيح", reversalOnlyFull: "ينشئ عكساً كاملاً مطابقاً للقيد المختار. يجب أن يعتمده مستخدم ثانٍ؛ الاسترداد الجزئي غير مدعوم.",
     provisionDriver: "إنشاء حساب سائق", driverName: "الاسم الكامل للسائق", driverEmail: "بريد السائق الإلكتروني", driverPhone: "رقم الهاتف", driverStation: "المحطة المتنقلة", initialPassword: "كلمة المرور الأولية (12 حرفاً على الأقل)", createDriver: "إنشاء السائق", driverCreated: "تم إنشاء حساب السائق", passwordShareNote: "شارك كلمة المرور الأولية مع السائق عبر قناة خاصة. لن تُعرض مرة أخرى.", chooseStation: "اختر محطة متنقلة نشطة", driverCreateError: "تعذر إنشاء حساب السائق. تحقق من المحطة والبريد والصلاحيات.",
+    userManagement: "حسابات المستخدمين", roleManagement: "صلاحيات الأدوار", userFullName: "الاسم الكامل", userEmail: "البريد الإلكتروني", userPassword: "كلمة المرور الأولية (12 حرفاً على الأقل)", userRole: "الدور", userStationCode: "رمز المحطة (اختياري)", createUser: "إنشاء الحساب", userCreated: "تم إنشاء الحساب", userActive: "نشط", deactivate: "تعطيل", reactivate: "إعادة تفعيل", permissionLabel: "الصلاحية", savePermissions: "حفظ صلاحيات الدور", auditHistory: "سجل الإدارة الأخير", adminFailure: "تعذر تحميل بيانات الإدارة أو حفظها. تحقق من صلاحياتك.", noAudit: "لا توجد تغييرات إدارية مسجلة.",
     scheduleManager: "جداول المحطات المتنقلة", scheduleStation: "المحطة", scheduleService: "الخدمات", scheduleCollection: "الاستلام", scheduleDistribution: "التوزيع", scheduleWeekdays: "أيام العمل", scheduleStart: "من الساعة", scheduleEnd: "حتى الساعة", scheduleCreate: "إضافة الجداول المحددة", scheduleCreated: "تم حفظ الجداول", scheduleExisting: "مُعد مسبقاً", scheduleEmpty: "لا يوجد جدول لهذه المحطة.", scheduleMon: "الاثنين", scheduleTue: "الثلاثاء", scheduleWed: "الأربعاء", scheduleThu: "الخميس", scheduleFri: "الجمعة", scheduleSat: "السبت", scheduleSun: "الأحد", schedulePartial: "تعذر حفظ بعض الجداول. حدّث القائمة وراجع الجداول الظاهرة.", inactive: "غير نشط",
   },
 } satisfies Record<Language, Record<string, string>>;
 
 export function OtherWorkspace({ workspace, token, identity, language }: { workspace: string; token: string; identity: Identity; language: Language }) {
+  if (workspace === "administration") return <Administration token={token} identity={identity} language={language} />;
   if (workspace === "operations") return <Operations token={token} language={language} />;
   if (workspace === "warehouse") return <Warehouse token={token} identity={identity} language={language} />;
   if (workspace === "merchant") return <Merchant token={token} identity={identity} language={language} />;
@@ -714,6 +717,91 @@ function SupportTicketPanel({ token, language, manager }: { token: string; langu
     {tickets.map((ticket) => <article className="schedule-section" key={ticket.id}><div className="section-heading"><h3>{ticket.subject}</h3><span className="status-pill">{statusLabel(ticket.status)} · {ticket.priority === "urgent" ? t.urgent : t.standard}</span></div>{ticket.escalated_at && <p>{t.ticketEscalated}</p>}{ticket.escalation_due_at && !ticket.escalated_at && <p>{t.ticketDue}: {new Date(ticket.escalation_due_at).toLocaleString(language === "ar" ? "ar-LY" : "en-GB")}</p>}<div className="schedule-list">{ticket.messages.map((message) => <div className="schedule-row" key={message.id}><p>{message.body}</p><small>{new Date(message.created_at).toLocaleString(language === "ar" ? "ar-LY" : "en-GB")}</small></div>)}</div>{manager && ticket.status !== "closed" && <label className="workspace-field"><span>{t.ticketUpdate}</span><select value={ticket.status} onChange={(event) => void update(ticket.id, event.target.value)}>{(["open", "in_progress", "resolved", "closed"] as const).map((state) => <option key={state} value={state} disabled={state === ticket.status || !ticketTransitions[ticket.status].includes(state)}>{statusLabel(state)}</option>)}</select></label>}{ticket.status !== "closed" && <form className="action-form" onSubmit={(event) => void reply(event, ticket.id)}><Field label={t.ticketReply} name="body" required /><button className="secondary-button">{t.ticketSendReply}</button></form>}</article>)}
     {!tickets.length && <p>{t.ticketEmpty}</p>}
   </section>;
+}
+
+type AdminUser = { id: string; email: string; full_name: string; is_active: boolean; station_id: string | null; role_keys: string[]; created_at: string };
+type AdminRole = { id: string; key: string; name: string; permission_keys: string[] };
+type AdminPermission = { key: string; description: string };
+type AdminAuditEvent = { id: string; actor_id: string; target_user_id: string | null; action: string; details: Resource; created_at: string };
+
+function Administration({ token, identity, language }: { token: string; identity: Identity; language: Language }) {
+  const t = copy[language];
+  const [users, setUsers] = useState<AdminUser[]>([]);
+  const [roles, setRoles] = useState<AdminRole[]>([]);
+  const [permissions, setPermissions] = useState<AdminPermission[]>([]);
+  const [audit, setAudit] = useState<AdminAuditEvent[]>([]);
+  const [selectedRole, setSelectedRole] = useState("");
+  const [selectedPermissions, setSelectedPermissions] = useState<string[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+
+  const load = useCallback(async () => {
+    setError("");
+    try {
+      const [nextUsers, nextRoles, nextPermissions, nextAudit] = await Promise.all([
+        apiRequest<AdminUser[]>("/admin/users", token),
+        apiRequest<AdminRole[]>("/admin/roles", token),
+        apiRequest<AdminPermission[]>("/admin/permissions", token),
+        apiRequest<AdminAuditEvent[]>("/admin/audit-events?limit=50", token),
+      ]);
+      setUsers(nextUsers); setRoles(nextRoles); setPermissions(nextPermissions); setAudit(nextAudit);
+      setSelectedRole((current) => current || nextRoles[0]?.key || "");
+    } catch { setError(t.adminFailure); }
+  }, [token, t.adminFailure]);
+
+  useEffect(() => { void load(); }, [load]);
+  useEffect(() => { setSelectedPermissions(roles.find((role) => role.key === selectedRole)?.permission_keys ?? []); }, [roles, selectedRole]);
+
+  async function create(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); setBusy(true); setError(""); setNotice("");
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
+    const stationCode = String(form.get("station_code") ?? "").trim();
+    try {
+      await apiRequest<AdminUser>("/admin/users", token, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: form.get("email"), full_name: form.get("full_name"), password: form.get("password"), role_keys: [form.get("role_key")], station_code: stationCode || null }) });
+      formElement.reset(); setNotice(t.userCreated); await load();
+    } catch { setError(t.adminFailure); }
+    finally { setBusy(false); }
+  }
+
+  async function toggleActive(user: AdminUser) {
+    setBusy(true); setError("");
+    try {
+      await apiRequest<AdminUser>(`/admin/users/${encodeURIComponent(user.id)}`, token, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ is_active: !user.is_active }) });
+      await load();
+    } catch { setError(t.adminFailure); }
+    finally { setBusy(false); }
+  }
+
+  async function savePermissions(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); if (!selectedRole) return;
+    setBusy(true); setError(""); setNotice("");
+    try {
+      await apiRequest<AdminRole>(`/admin/roles/${encodeURIComponent(selectedRole)}/permissions`, token, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ permission_keys: selectedPermissions }) });
+      setNotice(t.saved); await load();
+    } catch { setError(t.adminFailure); }
+    finally { setBusy(false); }
+  }
+
+  return <Page title={t.administration}>
+    {error && <p className="form-error" role="alert">{error}</p>}{notice && <p className="notice-card" role="status">{notice}</p>}
+    <section className="info-card workflow-card"><h2>{t.userManagement}</h2>
+      <form className="action-form two-column" onSubmit={(event) => void create(event)}>
+        <Field label={t.userFullName} name="full_name" required /><Field label={t.userEmail} name="email" type="email" required />
+        <Field label={t.userPassword} name="password" type="password" minLength={12} required />
+        <label className="workspace-field"><span>{t.userRole}</span><select name="role_key" required>{roles.filter((role) => !["individual_customer", "merchant_user", "driver"].includes(role.key)).map((role) => <option key={role.key} value={role.key}>{role.name}</option>)}</select></label>
+        <Field label={t.userStationCode} name="station_code" /><button className="primary-button" disabled={busy || roles.length === 0}>{t.createUser}</button>
+      </form>
+      <div className="resource-list">{users.map((user) => <article className="resource-row" key={user.id}><strong>{user.full_name} · {user.email}</strong><span>{user.role_keys.join(", ")} · {user.is_active ? t.userActive : t.inactive} · {user.station_id ?? "—"}</span><button className="secondary-button" disabled={busy || user.id === identity.id} onClick={() => void toggleActive(user)}>{user.is_active ? t.deactivate : t.reactivate}</button></article>)}{users.length === 0 && <p>{t.noItems}</p>}</div>
+    </section>
+    <section className="info-card workflow-card"><h2>{t.roleManagement}</h2><form className="action-form" onSubmit={(event) => void savePermissions(event)}>
+      <label className="workspace-field"><span>{t.userRole}</span><select value={selectedRole} onChange={(event) => setSelectedRole(event.target.value)}>{roles.map((role) => <option key={role.key} value={role.key}>{role.name}</option>)}</select></label>
+      <div className="resource-list">{permissions.map((permission) => <label className="check-option" key={permission.key}><input type="checkbox" checked={selectedPermissions.includes(permission.key)} onChange={(event) => setSelectedPermissions((current) => event.target.checked ? [...current, permission.key] : current.filter((key) => key !== permission.key))} /><span>{permission.key} · {permission.description}</span></label>)}</div>
+      <button className="primary-button" disabled={busy || !selectedRole}>{t.savePermissions}</button>
+    </form></section>
+    <section className="info-card workflow-card"><h2>{t.auditHistory}</h2><div className="resource-list">{audit.map((event) => <article className="resource-row" key={event.id}><strong>{event.action}</strong><span>{event.actor_id} · {event.target_user_id ?? "—"} · {new Date(event.created_at).toLocaleString(language === "ar" ? "ar-LY" : "en-GB")}</span></article>)}{audit.length === 0 && <p>{t.noAudit}</p>}</div></section>
+  </Page>;
 }
 
 const ticketTransitions: Record<Ticket["status"], Ticket["status"][]> = {

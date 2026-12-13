@@ -3,6 +3,7 @@ from app.core.workspaces import workspaces_for_roles
 
 def test_platform_admin_can_open_operational_and_warehouse_workspaces():
     assert workspaces_for_roles(["platform_admin"]) == [
+        "administration",
         "finance",
         "operations",
         "support",

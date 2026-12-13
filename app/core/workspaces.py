@@ -7,8 +7,10 @@ remain enforced independently by the backend permission dependencies.
 from collections.abc import Iterable
 
 ROLE_WORKSPACES: dict[str, frozenset[str]] = {
-    "platform_admin": frozenset({"finance", "operations", "warehouse", "support"}),
-    "admin": frozenset({"finance", "operations", "warehouse", "support"}),
+    "platform_admin": frozenset(
+        {"administration", "finance", "operations", "warehouse", "support"}
+    ),
+    "admin": frozenset({"administration", "finance", "operations", "warehouse", "support"}),
     "operations_manager": frozenset({"operations"}),
     "driver": frozenset({"driver"}),
     "driver_operator": frozenset({"driver"}),

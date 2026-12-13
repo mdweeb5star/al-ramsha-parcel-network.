@@ -32,6 +32,10 @@ ADMIN_PERMISSION_CATALOG = {
     "finance.reverse": "Propose and approve exact journal reversals",
     "finance.approve": "Approve cash handovers, plans, and settlements",
     "cod.collect": "Record COD collection against assigned delivery work",
+    "user.read": "List users and their assigned roles",
+    "user.manage": "Create and manage user accounts",
+    "role.read": "Read roles and permission assignments",
+    "role.manage": "Manage role permission assignments",
 }
 
 

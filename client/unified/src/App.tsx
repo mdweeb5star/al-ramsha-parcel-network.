@@ -58,6 +58,7 @@ const copy = {
     accountVerificationInvalid: "This verification link is invalid or expired. Request a new link.",
     finance: "Finance",
     support: "Support",
+    administration: "Administration",
     unavailable: "This workspace has not been added to this build yet.",
     signOut: "Sign out",
     back: "Workspaces",
@@ -122,6 +123,7 @@ const copy = {
     accountVerificationInvalid: "رابط التأكيد غير صالح أو منتهي الصلاحية. اطلب رابطاً جديداً.",
     finance: "المالية",
     support: "الدعم",
+    administration: "الإدارة",
     unavailable: "مساحة العمل هذه غير متاحة في هذا الإصدار بعد.",
     signOut: "تسجيل الخروج",
     back: "مساحات العمل",
@@ -144,6 +146,7 @@ const workspaceNames: Record<string, keyof typeof copy.en> = {
   customer: "customer",
   finance: "finance",
   support: "support",
+  administration: "administration",
 };
 
 export default function App() {

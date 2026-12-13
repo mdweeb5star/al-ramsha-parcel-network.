@@ -25,6 +25,7 @@ from app.models.finance import (
     SubscriptionUsage,
 )
 from app.models.identity import (
+    AdministrativeAuditEvent,
     CustomerAccountVerificationToken,
     PasswordResetToken,
     Permission,
@@ -69,6 +70,7 @@ from app.models.warehouse import (
 )
 
 __all__ = [
+    "AdministrativeAuditEvent",
     "CollectionBatch",
     "CollectionBatchItem",
     "CashHandover",
