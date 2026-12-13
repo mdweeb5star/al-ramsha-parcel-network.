@@ -16,7 +16,7 @@ If the test service has been idle, its first request may take longer while the f
 2. For a parcel assigned to the delivery run, open its details. Record a successful delivery only with the recipient QR proof. If delivery fails, choose the applicable reason and enter driver notes. The server limits delivery attempts to two.
 3. Recipient-paid home delivery requires the payment method at the door; the server records the configured 10 LYD charge and receipt together with delivery evidence. Merchant-paid charges are handled through monthly invoicing.
 4. For collection/distribution, open a station session only while the station schedule and shift permit it. Scan parcel references; recipient pickup requires the one-time QR.
-5. When offline, only failed delivery attempts and scans for an already-open station session can be queued. Prepare eligible parcel references while online first. Review conflicts before discarding or retrying. Offline cache is not encrypted; do not use the test app to store sensitive data on an untrusted device.
+5. When offline, only failed delivery attempts and scans for an already-open station session can be queued. Prepare eligible parcel references while online first. Review conflicts before discarding or retrying. Queue contents are AES-GCM encrypted in IndexedDB and version 3 queued records migrate on first use. The non-extractable WebCrypto keys are not hardware-backed; a compromised app origin can access decrypted queue contents.
 
 ### Warehouse
 
@@ -63,4 +63,4 @@ If the test service has been idle, its first request may take longer while the f
 
 ## Known limitations
 
-This is the implemented test application, not a completed production release. Browser/WebView offline data is not encrypted. Camera/scanner hardware and physical phones have not passed field acceptance. The test Render service may sleep. Production domain/DNS, host provisioning, secret setup, automated alert delivery, a real offsite backup and restore drill, mobile signing, refund/variance policies, and external financial reconciliation remain pending.
+This is the implemented test application, not a completed production release. Offline queue data is app-layer encrypted, but the key is not hardware-backed and same-origin compromise is not mitigated. Camera/scanner hardware and physical phones have not passed field acceptance. The test Render service may sleep. Production domain/DNS, host provisioning, secret setup, automated alert delivery, a real offsite backup and restore drill, mobile signing, refund/variance policies, and external financial reconciliation remain pending.

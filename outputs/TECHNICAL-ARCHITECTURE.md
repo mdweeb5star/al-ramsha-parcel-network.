@@ -183,7 +183,7 @@ Store canonical language-neutral status and permission codes. Web and Android cl
 
 ## 10. Offline synchronization
 
-Driver/warehouse apps use Room for encrypted local queues and assigned reference data. Each command carries a unique client ID, device identity, user, client time/sequence, entity version, and schema version. Push is at-least-once/idempotent; pull uses server cursors/tombstones. Server commits accepted operational action plus tracking event in one transaction and returns canonical state or a structured conflict. Conflicts in lifecycle/money never use silent last-write-wins. Apps show connection, pending count, failure and last sync. Financial settlement remains server-confirmed.
+The unified React/Capacitor client stores supported offline commands and reference data in IndexedDB, encrypted with AES-GCM and per-user non-extractable WebCrypto keys. Only the owner index and record ID are clear; version 3 plaintext queues migrate atomically to encrypted stores. Same-origin script compromise can still access the key and decrypted records, so hardware-backed key storage and physical-device validation remain production requirements. Each command carries a stable client event ID, user, capture time, and expected entity version. Push is at-least-once/idempotent; lifecycle conflicts are returned for review rather than resolved with last-write-wins. Apps show connection, pending count, failure and last sync. Financial settlement remains server-confirmed.
 
 ## 11. Security, backups, and deployment
 

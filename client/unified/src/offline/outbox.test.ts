@@ -22,6 +22,24 @@ import {
 
 const databaseName = "alramsha-offline-outbox";
 
+function openDatabase(version?: number): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    const request = version === undefined ? indexedDB.open(databaseName) : indexedDB.open(databaseName, version);
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+}
+
+function readAllFromStore<T>(storeName: string): Promise<T[]> {
+  return openDatabase().then((db) => new Promise<T[]>((resolve, reject) => {
+    const transaction = db.transaction(storeName, "readonly");
+    const request = transaction.objectStore(storeName).getAll();
+    request.onsuccess = () => resolve(request.result as T[]);
+    request.onerror = () => reject(request.error);
+    transaction.oncomplete = () => db.close();
+  }));
+}
+
 function deleteOutbox(): Promise<void> {
   return new Promise((resolve, reject) => {
     const request = indexedDB.deleteDatabase(databaseName);
@@ -83,6 +101,66 @@ describe("warehouse offline outbox", () => {
 
     expect(firstOperator.map((row) => row.id)).toEqual(["event-one"]);
     expect(secondOperator.map((row) => row.id)).toEqual(["event-two"]);
+  });
+
+  it("encrypts payloads at rest and keeps only the owner index in cleartext", async () => {
+    const sensitive = action({ payload: { ...action().payload, tracking_number: "SECRET-TRACK-778", lane: "Fragile shelf" } });
+    await saveWarehouseAction(sensitive);
+
+    const records = await readAllFromStore<Record<string, unknown>>("warehouse_actions_encrypted");
+    expect(records).toHaveLength(1);
+    expect(records[0]).toHaveProperty("user_id", sensitive.user_id);
+    expect(records[0]).toHaveProperty("ciphertext");
+    expect(Object.keys(records[0]).sort()).toEqual(["ciphertext", "id", "iv", "user_id"]);
+    expect(JSON.stringify(records[0])).not.toContain("SECRET-TRACK-778");
+    expect(JSON.stringify(records[0])).not.toContain("Fragile shelf");
+    const keys = await readAllFromStore<{ key: CryptoKey }>("offline_encryption_keys");
+    expect(keys).toHaveLength(1);
+    expect(keys[0].key.extractable).toBe(false);
+    expect(keys[0].key.algorithm.name).toBe("AES-GCM");
+    expect(await listWarehouseActions(sensitive.user_id)).toEqual([sensitive]);
+  });
+
+  it("encrypts and preserves queued actions and cached parcels when upgrading a version 3 database", async () => {
+    const legacyDb = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open(databaseName, 3);
+      request.onupgradeneeded = () => {
+        const db = request.result;
+        const warehouse = db.createObjectStore("warehouse_actions", { keyPath: "id" });
+        warehouse.createIndex("user_id", "user_id", { unique: false });
+        const driver = db.createObjectStore("driver_actions", { keyPath: "id" });
+        driver.createIndex("user_id", "user_id", { unique: false });
+        const scans = db.createObjectStore("driver_session_scans", { keyPath: "id" });
+        scans.createIndex("user_id", "user_id", { unique: false });
+        const parcels = db.createObjectStore("driver_session_parcels", {
+          keyPath: ["user_id", "session_id", "tracking_number"],
+        });
+        parcels.createIndex("user_id", "user_id", { unique: false });
+      };
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const legacyAction = action();
+    const transaction = legacyDb.transaction(["warehouse_actions", "driver_session_parcels"], "readwrite");
+    transaction.objectStore("warehouse_actions").put(legacyAction);
+    transaction.objectStore("driver_session_parcels").put({
+      user_id: "driver-one", session_id: "session-one", tracking_number: "LEGACY-TRACK-01", version: 4,
+    });
+    await new Promise<void>((resolve, reject) => {
+      transaction.oncomplete = () => resolve();
+      transaction.onerror = () => reject(transaction.error);
+    });
+    legacyDb.close();
+
+    expect(await listWarehouseActions("operator-one")).toEqual([legacyAction]);
+    expect(await listDriverSessionEligibleParcels("driver-one", "session-one")).toEqual([
+      { user_id: "driver-one", session_id: "session-one", tracking_number: "LEGACY-TRACK-01", version: 4 },
+    ]);
+    expect(await readAllFromStore("warehouse_actions")).toEqual([]);
+    expect(await readAllFromStore("driver_session_parcels")).toEqual([]);
+    const encrypted = await readAllFromStore<Record<string, unknown>>("driver_session_parcels_encrypted");
+    expect(encrypted).toHaveLength(1);
+    expect(JSON.stringify(encrypted)).not.toContain("LEGACY-TRACK-01");
   });
 
   it("updates retry state and only allows its owner to discard an action", async () => {
