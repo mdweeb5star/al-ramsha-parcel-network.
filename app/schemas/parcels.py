@@ -53,6 +53,20 @@ class MerchantBulkParcelRead(BaseModel):
     parcels: list["ParcelRead"]
 
 
+class MerchantParcelListItem(BaseModel):
+    tracking_number: str
+    canonical_status: str
+    version: int
+    created_at: datetime
+
+
+class MerchantParcelListRead(BaseModel):
+    items: list[MerchantParcelListItem]
+    total: int
+    offset: int
+    limit: int
+
+
 class ParcelItemInput(BaseModel):
     description: str = Field(min_length=1, max_length=300)
     quantity: int = Field(default=1, ge=1, le=10000)

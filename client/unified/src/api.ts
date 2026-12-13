@@ -3,6 +3,7 @@ export interface Identity {
   email: string;
   full_name: string;
   station_id: string | null;
+  merchant_ids: string[];
   roles: string[];
   workspaces: string[];
 }

@@ -11,6 +11,7 @@ class UserRead(BaseModel):
     email: str
     full_name: str
     station_id: UUID | None
+    merchant_ids: list[UUID] = Field(default_factory=list)
     roles: list[str]
     workspaces: list[str]
 

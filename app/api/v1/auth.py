@@ -15,7 +15,7 @@ from app.core.security import create_access_token, hash_password, verify_passwor
 from app.core.workspaces import workspaces_for_roles
 from app.db.session import get_db
 from app.models.identity import PasswordResetToken, User
-from app.models.network import DriverProfile
+from app.models.network import DriverProfile, merchant_users
 from app.schemas.auth import (
     PasswordChange,
     PasswordResetConfirm,
@@ -200,13 +200,21 @@ def confirm_password_reset(payload: PasswordResetConfirm, db: Session = Depends(
 
 
 @router.get("/me", response_model=UserRead)
-def read_me(user: User = Depends(get_current_user)):
+def read_me(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     role_keys = [role.key for role in user.roles]
+    merchant_ids = list(
+        db.scalars(
+            select(merchant_users.c.merchant_id)
+            .where(merchant_users.c.user_id == user.id)
+            .order_by(merchant_users.c.merchant_id)
+        )
+    )
     return {
         "id": user.id,
         "email": user.email,
         "full_name": user.full_name,
         "station_id": user.station_id,
+        "merchant_ids": merchant_ids,
         "roles": role_keys,
         "workspaces": workspaces_for_roles(role_keys),
     }

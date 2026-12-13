@@ -16,7 +16,7 @@ const copy = {
     manifestLookup: "Manifest receipt and variance review", manifestId: "Manifest ID", loadManifest: "Load manifest", manifestStatus: "Manifest status", expectedParcels: "Expected parcels", receivedParcels: "Received parcels", missingParcels: "Missing parcels", extraParcels: "Extra parcels", damagedParcels: "Damaged parcels", noVariance: "None recorded", receiptScan: "Receive a parcel", parcelVersion: "Current parcel version", condition: "Parcel condition", normalCondition: "Normal", damagedCondition: "Damaged", recordReceipt: "Record receipt", closeReceipt: "Close receipt and record missing parcels", receiptClosed: "Manifest receipt closed", manifestLoadError: "Could not load this manifest.", offlineManifestReceipt: "Manifest receipt saved on this device. It will upload in order when the connection returns.",
     inventory: "Current station inventory", inventoryHint: "Shows parcels currently held at stations. Parcels in transit or with drivers are excluded.", inventoryStatus: "Filter by status", inventoryTracking: "Filter by tracking number", loadInventory: "Load inventory", inventoryEmpty: "No station-held parcels match these filters.", previousPage: "Previous", nextPage: "Next", inventoryPage: "Showing", inventoryOf: "of", inventoryZone: "Destination zone", inventoryUpdated: "Last updated", inventoryStatusAll: "All station statuses", inventoryAtOrigin: "At origin station", inventorySorted: "Sorted", inventoryAtDestination: "At destination station", inventoryReady: "Ready for collection",
     offlineSync: "Offline scan sync", online: "Online", offline: "Offline", pendingScans: "Pending scans", failedScans: "Needs review", manifestReceiptLabel: "Manifest receipt", syncNow: "Sync scans", syncing: "Syncing…", lastSync: "Last successful sync", neverSynced: "Not synced yet", queuedNotice: "Scan saved on this device. It will upload when the connection returns.", scanNeedsReview: "This scan needs review. Check the parcel’s current status before recording another scan.", removeScan: "Discard", offlineStorageUnavailable: "This device could not save the scan offline. Nothing was queued.",
-    shipment: "Register a shipment", sender: "Sender customer ID", recipient: "Recipient customer ID", origin: "Origin station ID", destinationStation: "Destination station ID", merchantId: "Merchant ID", create: "Register parcel", created: "Parcel registered", parcelId: "Parcel ID", trackingId: "Tracking number", bulkShipment: "Bulk shipment CSV upload", bulkFile: "CSV file", bulkRows: "Ready to register", bulkUpload: "Register all parcels", bulkSuccess: "Parcels registered", bulkFormat: "CSV columns: sender_id, recipient_id, origin_station_id, destination_station_id. Optional: tracking_number, destination_zone_id, home_delivery_payer, special_handling_notes. Uploads are atomic and limited to 100 parcels.", merchantAccount: "Subscription and invoices", loadMerchantAccount: "Load account summary", currentUsage: "Parcels used this month", noSubscription: "No subscription is configured for this merchant.",
+    shipment: "Register a shipment", sender: "Sender customer ID", recipient: "Recipient customer ID", origin: "Origin station ID", destinationStation: "Destination station ID", merchantId: "Merchant account", create: "Register parcel", created: "Parcel registered", parcelId: "Parcel ID", trackingId: "Tracking number", bulkShipment: "Bulk shipment CSV upload", bulkFile: "CSV file", bulkRows: "Ready to register", bulkUpload: "Register all parcels", bulkSuccess: "Parcels registered", bulkFormat: "CSV columns: sender_id, recipient_id, origin_station_id, destination_station_id. Optional: tracking_number, destination_zone_id, home_delivery_payer, special_handling_notes. Uploads are atomic and limited to 100 parcels.", merchantAccount: "Subscription and invoices", loadMerchantAccount: "Load account summary", currentUsage: "Parcels used this month", noSubscription: "No subscription is configured for this merchant.", merchantShipments: "Your shipments", noMerchantMembership: "No merchant account is linked to this login. Ask an administrator to assign your account.", merchantParcelsEmpty: "No shipments have been registered yet.",
     lookup: "Parcel lookup", parcelUuid: "Parcel ID", search: "Find parcel", status: "Status",
     customerApi: "Customer account self-service is not yet available. Public tracking returns status history only and does not expose personal details.",
     trackParcel: "Track a parcel", trackingNumber: "Tracking number", currentStatus: "Current status", history: "Status history", trackingNotFound: "No parcel was found for that tracking number.",
@@ -34,7 +34,7 @@ const copy = {
     manifestLookup: "استلام البيان ومراجعة الفروقات", manifestId: "معرّف البيان", loadManifest: "تحميل البيان", manifestStatus: "حالة البيان", expectedParcels: "الطرود المتوقعة", receivedParcels: "الطرود المستلمة", missingParcels: "الطرود المفقودة", extraParcels: "الطرود الإضافية", damagedParcels: "الطرود التالفة", noVariance: "لا توجد سجلات", receiptScan: "استلام طرد", parcelVersion: "إصدار الطرد الحالي", condition: "حالة الطرد", normalCondition: "سليم", damagedCondition: "تالف", recordReceipt: "تسجيل الاستلام", closeReceipt: "إغلاق الاستلام وتسجيل الطرود المفقودة", receiptClosed: "تم إغلاق استلام البيان", manifestLoadError: "تعذر تحميل البيان.", offlineManifestReceipt: "حُفظ استلام البيان على هذا الجهاز. سيرتفع بالترتيب عند عودة الاتصال.",
     inventory: "مخزون المحطات الحالي", inventoryHint: "يعرض الطرود الموجودة فعلياً في المحطات. لا يشمل الطرود أثناء النقل أو مع السائقين.", inventoryStatus: "تصفية حسب الحالة", inventoryTracking: "تصفية حسب رقم التتبع", loadInventory: "تحميل المخزون", inventoryEmpty: "لا توجد طرود في المحطة تطابق عوامل التصفية.", previousPage: "السابق", nextPage: "التالي", inventoryPage: "عرض", inventoryOf: "من", inventoryZone: "منطقة الوجهة", inventoryUpdated: "آخر تحديث", inventoryStatusAll: "كل حالات المحطة", inventoryAtOrigin: "في محطة الإرسال", inventorySorted: "تم الفرز", inventoryAtDestination: "في محطة الوجهة", inventoryReady: "جاهز للاستلام",
     offlineSync: "مزامنة المسوحات دون اتصال", online: "متصل", offline: "غير متصل", pendingScans: "مسوحات معلقة", failedScans: "تحتاج إلى مراجعة", manifestReceiptLabel: "استلام البيان", syncNow: "مزامنة المسوحات", syncing: "جارٍ التزامن…", lastSync: "آخر مزامنة ناجحة", neverSynced: "لم تتم المزامنة بعد", queuedNotice: "حُفظ المسح على هذا الجهاز. سيرتفع عند عودة الاتصال.", scanNeedsReview: "يحتاج هذا المسح إلى مراجعة. تحقق من حالة الطرد الحالية قبل تسجيل مسح آخر.", removeScan: "حذف", offlineStorageUnavailable: "تعذر حفظ المسح دون اتصال على هذا الجهاز. لم تتم إضافته إلى قائمة الانتظار.",
-    shipment: "تسجيل شحنة", sender: "معرّف العميل المرسل", recipient: "معرّف العميل المستلم", origin: "معرّف محطة الإرسال", destinationStation: "معرّف محطة الوصول", merchantId: "معرّف التاجر", create: "تسجيل الطرد", created: "تم تسجيل الطرد", parcelId: "معرّف الطرد", trackingId: "رقم التتبع", bulkShipment: "رفع ملف CSV للشحنات", bulkFile: "ملف CSV", bulkRows: "جاهز للتسجيل", bulkUpload: "تسجيل جميع الطرود", bulkSuccess: "تم تسجيل الطرود", bulkFormat: "الأعمدة المطلوبة: sender_id, recipient_id, origin_station_id, destination_station_id. اختيارية: tracking_number, destination_zone_id, home_delivery_payer, special_handling_notes. يتم التسجيل بالكامل أو التراجع عن الكل، بحد أقصى 100 طرد.", merchantAccount: "الاشتراك والفواتير", loadMerchantAccount: "تحميل ملخص الحساب", currentUsage: "الطرود المستخدمة هذا الشهر", noSubscription: "لا يوجد اشتراك لهذا التاجر.",
+    shipment: "تسجيل شحنة", sender: "معرّف العميل المرسل", recipient: "معرّف العميل المستلم", origin: "معرّف محطة الإرسال", destinationStation: "معرّف محطة الوصول", merchantId: "حساب التاجر", create: "تسجيل الطرد", created: "تم تسجيل الطرد", parcelId: "معرّف الطرد", trackingId: "رقم التتبع", bulkShipment: "رفع ملف CSV للشحنات", bulkFile: "ملف CSV", bulkRows: "جاهز للتسجيل", bulkUpload: "تسجيل جميع الطرود", bulkSuccess: "تم تسجيل الطرود", bulkFormat: "الأعمدة المطلوبة: sender_id, recipient_id, origin_station_id, destination_station_id. اختيارية: tracking_number, destination_zone_id, home_delivery_payer, special_handling_notes. يتم التسجيل بالكامل أو التراجع عن الكل، بحد أقصى 100 طرد.", merchantAccount: "الاشتراك والفواتير", loadMerchantAccount: "تحميل ملخص الحساب", currentUsage: "الطرود المستخدمة هذا الشهر", noSubscription: "لا يوجد اشتراك لهذا التاجر.", merchantShipments: "شحناتك", noMerchantMembership: "لا يوجد حساب تاجر مرتبط بهذا الدخول. اطلب من المسؤول ربط حسابك.", merchantParcelsEmpty: "لم يتم تسجيل شحنات بعد.",
     lookup: "البحث عن طرد", parcelUuid: "معرّف الطرد", search: "بحث", status: "الحالة",
     supportOwner: "مدير الدعم المسؤول", supportHours: "ساعات التغطية", escalation: "التصعيد", urgentEscalation: "في الحوادث الأمنية أو تسرب البيانات أو توقف الخدمة أو الفروقات المالية، تواصل فوراً مع مسؤول المنصة. تُصعّد الحالات العادية غير المحلولة بعد ساعة تغطية واحدة.", supportUnavailable: "لم يتم إعداد جهة اتصال الدعم على هذا الخادم.",
     customerApi: "واجهات الخدمة الذاتية للعملاء غير متاحة بعد. يمكن استخدام التتبع العام الذي لا يعرض البيانات الشخصية.", trackParcel: "تتبع طرد", trackingNumber: "رقم التتبع", currentStatus: "الحالة الحالية", history: "سجل الحالات", trackingNotFound: "لم يُعثر على طرد بهذا الرقم.", workspaceApi: "لا يملك هذا الحساب صلاحية البحث عن الطرود.", tableEmpty: "لا توجد سجلات.", id: "المعرّف", code: "الرمز", name: "الاسم", state: "الحالة", actions: "الإجراءات",
@@ -47,7 +47,7 @@ const copy = {
 export function OtherWorkspace({ workspace, token, identity, language }: { workspace: string; token: string; identity: Identity; language: Language }) {
   if (workspace === "operations") return <Operations token={token} language={language} />;
   if (workspace === "warehouse") return <Warehouse token={token} identity={identity} language={language} />;
-  if (workspace === "merchant") return <Merchant token={token} language={language} />;
+  if (workspace === "merchant") return <Merchant token={token} identity={identity} language={language} />;
   if (workspace === "support") return <Support token={token} language={language} />;
   if (workspace === "customer") return <Customer language={language} />;
   return <FinanceWorkspace token={token} language={language} />;
@@ -515,29 +515,44 @@ function Warehouse({ token, identity, language }: { token: string; identity: Ide
   </Page>;
 }
 
-function Merchant({ token, language }: { token: string; language: Language }) {
+function Merchant({ token, identity, language }: { token: string; identity: Identity; language: Language }) {
   const t = copy[language]; const [result, setResult] = useState(""); const [busy, setBusy] = useState(false);
+  const merchantIds = identity.merchant_ids ?? [];
+  const [merchantId, setMerchantId] = useState(merchantIds[0] ?? "");
+  const [shipments, setShipments] = useState<{ tracking_number: string; canonical_status: string; version: number; created_at: string }[]>([]);
+  const [shipmentError, setShipmentError] = useState("");
+  async function loadShipments() {
+    if (!merchantId) return;
+    setShipmentError("");
+    try {
+      const response = await apiRequest<{ items: typeof shipments }>(`/merchants/${encodeURIComponent(merchantId)}/parcels?limit=50`, token);
+      setShipments(response.items);
+    } catch (error) { setShipmentError(error instanceof Error ? error.message : t.error); }
+  }
+  useEffect(() => { void loadShipments(); }, [token, merchantId]);
   async function create(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); const formElement = event.currentTarget; const form = new FormData(formElement); setBusy(true); setResult("");
     const optional = (key: string) => String(form.get(key) ?? "").trim() || null;
-    const payload = { merchant_id: optional("merchant_id"), sender_id: optional("sender_id"), recipient_id: optional("recipient_id"), origin_station_id: optional("origin_station_id"), destination_station_id: optional("destination_station_id") };
+    const payload = { merchant_id: merchantId || null, sender_id: optional("sender_id"), recipient_id: optional("recipient_id"), origin_station_id: optional("origin_station_id"), destination_station_id: optional("destination_station_id") };
     try {
       const data = await apiRequest<Resource>("/parcels", token, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
-      setResult(`${t.created}: ${String(data.tracking_number)} (${String(data.id)})`); formElement.reset();
+      setResult(`${t.created}: ${String(data.tracking_number)} (${String(data.id)})`); formElement.reset(); void loadShipments();
     } catch (error) { setResult(error instanceof Error && error.message === "permission_denied" ? t.denied : error instanceof Error ? error.message : t.error); }
     finally { setBusy(false); }
   }
-  return <Page title={t.merchant}><section className="info-card workflow-card"><h2>{t.shipment}</h2><form className="action-form two-column" onSubmit={(e) => void create(e)}>
-    <Field label={t.merchantId} name="merchant_id" required /><Field label={t.sender} name="sender_id" required /><Field label={t.recipient} name="recipient_id" required /><Field label={t.origin} name="origin_station_id" required /><Field label={t.destinationStation} name="destination_station_id" required /><button className="primary-button" disabled={busy}>{busy ? t.busy : t.create}</button>
-  </form><p className="helper-copy">Shipment parties and station IDs must already exist. The server validates merchant membership and permissions; no prices are collected here.</p></section>
-    <MerchantAccountPanel token={token} language={language} />
-    <MerchantBulkUpload token={token} language={language} />
+  return <Page title={t.merchant}>{merchantIds.length ? <>
+    <section className="info-card workflow-card"><h2>{t.shipment}</h2><label className="workspace-field"><span>{t.merchantId}</span><select value={merchantId} onChange={(event) => setMerchantId(event.target.value)}>{merchantIds.map((id) => <option key={id} value={id}>{id}</option>)}</select></label><form className="action-form two-column" onSubmit={(e) => void create(e)}>
+    <Field label={t.sender} name="sender_id" required /><Field label={t.recipient} name="recipient_id" required /><Field label={t.origin} name="origin_station_id" required /><Field label={t.destinationStation} name="destination_station_id" required /><button className="primary-button" disabled={busy || !merchantId}>{busy ? t.busy : t.create}</button>
+  </form><p className="helper-copy">Shipment parties and station IDs must already exist. No prices are collected here.</p></section>
+    <MerchantAccountPanel token={token} language={language} merchantIds={merchantIds} merchantId={merchantId} />
+    <MerchantBulkUpload token={token} language={language} merchantIds={merchantIds} merchantId={merchantId} />
+    <section className="info-card workflow-card"><h2>{t.merchantShipments}</h2><button className="secondary-button" type="button" onClick={() => void loadShipments()}>{t.refresh}</button>{shipmentError && <p className="form-error" role="alert">{shipmentError}</p>}<div className="resource-list">{shipments.map((parcel) => <article className="resource-row" key={parcel.tracking_number}><strong>{parcel.tracking_number} · {parcel.canonical_status}</strong><span>{new Date(parcel.created_at).toLocaleString(language === "ar" ? "ar-LY" : "en-GB")}</span></article>)}{!shipments.length && <p>{t.merchantParcelsEmpty}</p>}</div></section>
+    </> : <section className="info-card workflow-card"><p>{t.noMerchantMembership}</p></section>}
     {result && <div className="notice-card action-result" role="status">{result}</div>}</Page>;
 }
 
-function MerchantAccountPanel({ token, language }: { token: string; language: Language }) {
+function MerchantAccountPanel({ token, language, merchantIds, merchantId }: { token: string; language: Language; merchantIds: string[]; merchantId: string }) {
   const t = copy[language];
-  const [merchantId, setMerchantId] = useState("");
   const [summary, setSummary] = useState<Resource | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -553,8 +568,8 @@ function MerchantAccountPanel({ token, language }: { token: string; language: La
   return <section className="info-card workflow-card">
     <h2>{t.merchantAccount}</h2>
     <form className="action-form two-column" onSubmit={(event) => void load(event)}>
-      <Field label={t.merchantId} name="merchant_id" value={merchantId} onChange={setMerchantId} required />
-      <button className="primary-button" disabled={busy || !merchantId.trim()}>{busy ? t.loading : t.loadMerchantAccount}</button>
+      <select aria-label={t.merchantId} value={merchantId} disabled={merchantIds.length < 2}>{merchantIds.map((id) => <option key={id} value={id}>{id}</option>)}</select>
+      <button className="primary-button" disabled={busy || !merchantId}>{busy ? t.loading : t.loadMerchantAccount}</button>
     </form>
     {error && <p className="form-error" role="alert">{error}</p>}
     {summary && (subscription ? <>
@@ -564,9 +579,8 @@ function MerchantAccountPanel({ token, language }: { token: string; language: La
   </section>;
 }
 
-function MerchantBulkUpload({ token, language }: { token: string; language: Language }) {
+function MerchantBulkUpload({ token, language, merchantIds, merchantId }: { token: string; language: Language; merchantIds: string[]; merchantId: string }) {
   const t = copy[language];
-  const [merchantId, setMerchantId] = useState("");
   const [parcels, setParcels] = useState<MerchantBulkParcel[]>([]);
   const [error, setError] = useState("");
   const [result, setResult] = useState("");
@@ -588,14 +602,13 @@ function MerchantBulkUpload({ token, language }: { token: string; language: Lang
       setResult(`${t.bulkSuccess}: ${response.count} · ${response.parcels.map((parcel) => parcel.tracking_number).join(", ")}`);
       setParcels([]);
       form.reset();
-      setMerchantId("");
     } catch (cause) { setError(cause instanceof Error ? cause.message : t.error); }
     finally { setBusy(false); }
   }
   return <section className="info-card workflow-card">
     <h2>{t.bulkShipment}</h2><p className="helper-copy">{t.bulkFormat}</p>
     <form className="action-form two-column" onSubmit={(event) => void submit(event)}>
-      <Field label={t.merchantId} name="merchant_id" value={merchantId} onChange={setMerchantId} required />
+      <select aria-label={t.merchantId} value={merchantId} disabled={merchantIds.length < 2}>{merchantIds.map((id) => <option key={id} value={id}>{id}</option>)}</select>
       <label className="workspace-field"><span>{t.bulkFile}</span><input type="file" accept=".csv,text/csv" onChange={(event) => void readFile(event)} required /></label>
       {parcels.length > 0 && <p role="status">{t.bulkRows}: {parcels.length}</p>}
       <button className="primary-button" disabled={busy || parcels.length === 0}>{busy ? t.busy : t.bulkUpload}</button>

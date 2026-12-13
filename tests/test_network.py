@@ -393,6 +393,9 @@ def test_merchant_parcel_label_and_tenant_isolation(client, db_session):
         ).status_code
         == 204
     )
+    seller_identity = client.get("/api/v1/auth/me", headers=seller_headers)
+    assert seller_identity.status_code == 200, seller_identity.text
+    assert seller_identity.json()["merchant_ids"] == [merchant["id"]]
     today = datetime.now(UTC).date()
     plan = SubscriptionPlan(
         code="TEST-MERCHANT-PLAN",
@@ -477,6 +480,17 @@ def test_merchant_parcel_label_and_tenant_isolation(client, db_session):
     assert len(bulk.json()["parcels"]) == 2
     assert all(row["merchant_id"] == merchant["id"] for row in bulk.json()["parcels"])
     assert db_session.query(Parcel).count() == 3
+    merchant_parcels_url = f"/api/v1/merchants/{merchant['id']}/parcels"
+    parcel_page = client.get(merchant_parcels_url, headers=seller_headers)
+    assert parcel_page.status_code == 200, parcel_page.text
+    assert parcel_page.json()["total"] == 3
+    assert len(parcel_page.json()["items"]) == 3
+    assert parcel_page.json()["items"][0]["canonical_status"] == "BOOKED"
+    assert "sender_id" not in parcel_page.json()["items"][0]
+    limited_page = client.get(merchant_parcels_url + "?limit=1", headers=seller_headers)
+    assert limited_page.json()["total"] == 3
+    assert len(limited_page.json()["items"]) == 1
+    assert client.get(merchant_parcels_url, headers=outsider_headers).status_code == 404
     label = client.get(f"/api/v1/parcels/{parcel.json()['id']}/label", headers=seller_headers)
     assert label.status_code == 200
     assert label.json()["qr_payload"] == parcel.json()["tracking_number"]

@@ -1,7 +1,7 @@
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -17,6 +17,8 @@ from app.schemas.parcels import (
     CustomerRead,
     MerchantBulkParcelCreate,
     MerchantBulkParcelRead,
+    MerchantParcelListItem,
+    MerchantParcelListRead,
     ParcelCreate,
     ParcelEventRead,
     ParcelLabelRead,
@@ -29,6 +31,70 @@ from app.services.operations import issue_recipient_pickup_qr
 from app.services.parcels import create_parcel, ensure_station_scope, transition_parcel
 
 router = APIRouter(tags=["customers", "parcels"])
+
+
+@router.get(
+    "/merchants/{merchant_id}/parcels",
+    response_model=MerchantParcelListRead,
+    tags=["merchants"],
+)
+def list_merchant_parcels(
+    merchant_id: UUID,
+    offset: int = Query(default=0, ge=0),
+    limit: int = Query(default=50, ge=1, le=100),
+    db: Session = Depends(get_db),
+    user: User = Depends(require_permission("parcel.read")),
+):
+    """List a merchant's shipments without exposing customer contact details."""
+    from app.models.network import Merchant
+
+    permission_keys = {p.key for role in user.roles for p in role.permissions}
+    is_member = db.execute(
+        select(merchant_users.c.user_id).where(
+            merchant_users.c.merchant_id == merchant_id,
+            merchant_users.c.user_id == user.id,
+        )
+    ).first()
+    if db.get(Merchant, merchant_id) is None or (
+        "merchant.manage" not in permission_keys and is_member is None
+    ):
+        raise HTTPException(status_code=404, detail="merchant_not_found")
+
+    base_query = select(Parcel).where(Parcel.merchant_id == merchant_id)
+    total = db.scalar(select(func.count()).select_from(base_query.subquery())) or 0
+    parcels = db.scalars(
+        base_query.order_by(Parcel.created_at.desc(), Parcel.id).offset(offset).limit(limit)
+    )
+    canonical_statuses = {
+        "registered": "BOOKED",
+        "collected": "COLLECTED",
+        "at_origin_station": "WAREHOUSE_RECEIVED",
+        "sorted": "SORTED",
+        "in_transit": "DISPATCHED",
+        "at_destination_station": "AT_DESTINATION_STATION",
+        "ready_for_collection": "READY_FOR_COLLECTION",
+        "collected_by_recipient": "COLLECTED_BY_RECIPIENT",
+        "out_for_delivery": "OUT_FOR_DELIVERY",
+        "delivered": "DELIVERED",
+        "delivery_failed": "DELIVERY_ATTEMPTED",
+        "cancelled": "CANCELLED",
+        "return_in_transit": "RETURN_IN_TRANSIT",
+        "returned_to_sender": "RETURNED_TO_SENDER",
+    }
+    return MerchantParcelListRead(
+        items=[
+            MerchantParcelListItem(
+                tracking_number=parcel.tracking_number,
+                canonical_status=canonical_statuses.get(str(parcel.status), str(parcel.status)),
+                version=parcel.version,
+                created_at=parcel.created_at,
+            )
+            for parcel in parcels
+        ],
+        total=total,
+        offset=offset,
+        limit=limit,
+    )
 
 
 @router.get("/public/tracking/{tracking_number}", response_model=PublicTrackingRead)
