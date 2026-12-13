@@ -7,7 +7,7 @@
 
 ### Latest incremental validation — 2026-12-13
 
-The signed-in password-change endpoint adds an API test for current-password validation, token revocation, and the replacement password. The read-only general ledger adds two tests for period balances, pagination, running totals, access control, and invalid periods. The full backend suite reports **45 passed** on isolated SQLite; the targeted Phase 1 suite reports **10 passed**. The six warehouse and three driver offline outbox client tests pass. The latest `npm test` reports **9 passed**, `npm run build` passes, and Android sync completes. An isolated Gradle home avoided the stale cache lock; the latest APK build succeeded, installed on Android 37 emulator `emulator-5554`, and `ly.alramsha.network/.MainActivity` resumed. Commit `2601186` is pushed to GitHub. Render web deployment `dep-dcf6r1bl550s7385eil0` and API deployment `dep-dcf6rhff3r2c73ftq8qg` both report **Deploy succeeded | Live** for commit `2601186`; `/api/v1/health/ready` returned `{"status":"ready"}`. The published static build includes password change and the general-ledger finance report. PostgreSQL tests have not been rerun since migration `0019_warehouse_inventory_read`; local PostgreSQL could not be contacted because Docker Desktop's Linux engine was stopped.
+The signed-in password-change endpoint adds an API test for current-password validation, token revocation, and the replacement password. The read-only general ledger adds two tests for period balances, pagination, running totals, access control, and invalid periods. Merchant bulk registration and subscription summary tenant isolation are covered by the merchant integration test. The full backend suite reports **45 passed** on isolated SQLite; the targeted Phase 1 suite reports **10 passed**. Two CSV parser and nine offline outbox client tests pass. The latest `npm test` reports **11 passed**, `npm run build` passes, and Android asset sync completes. Current Gradle Android assembly fails while configuring the existing Capacitor Android project path; no new APK verification is claimed. The older APK had previously installed and launched on Android 37 emulator `emulator-5554`. Commit `2601186` is the last pushed/deployed revision; this merchant increment has not yet been pushed. Render web deployment `dep-dcf6r1bl550s7385eil0` and API deployment `dep-dcf6rhff3r2c73ftq8qg` were previously live for `2601186`; `/api/v1/health/ready` returned `{"status":"ready"}`. The current code is not deployed. PostgreSQL tests have not been rerun since migration `0019_warehouse_inventory_read`; local PostgreSQL could not be contacted because Docker Desktop's Linux engine was stopped.
 
 | Area | Result | Evidence / limits |
 |---|---|---|
@@ -24,7 +24,7 @@ The signed-in password-change endpoint adds an API test for current-password val
 
 ## CI changes
 
-`.github/workflows/ci.yml` runs the client offline-sync tests and npm dependency audit; its backend job migrates PostgreSQL 16, runs backend tests, builds the web target, and assembles both Android targets. Hosted CI has not been run to validate this latest commit.
+`.github/workflows/ci.yml` runs the client offline-sync tests and npm dependency audit; its backend job migrates PostgreSQL 16, runs backend tests, builds the web target, and assembles both Android targets. Hosted CI has not been run to validate this latest commit. The current npm audit attempt could not contact registry.npmjs.org because DNS resolution was unavailable; dependency advisories were not refreshed.
 
 ## Phase 9 acceptance status
 

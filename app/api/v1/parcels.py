@@ -15,6 +15,8 @@ from app.schemas.operations import RecipientPickupQRRead
 from app.schemas.parcels import (
     CustomerCreate,
     CustomerRead,
+    MerchantBulkParcelCreate,
+    MerchantBulkParcelRead,
     ParcelCreate,
     ParcelEventRead,
     ParcelLabelRead,
@@ -89,6 +91,58 @@ def register_parcel(
     except IntegrityError:
         db.rollback()
         raise HTTPException(status_code=409, detail="tracking_number_conflict") from None
+
+
+@router.post(
+    "/merchants/{merchant_id}/parcels/bulk",
+    response_model=MerchantBulkParcelRead,
+    status_code=status.HTTP_201_CREATED,
+)
+def register_merchant_parcels_bulk(
+    merchant_id: UUID,
+    payload: MerchantBulkParcelCreate,
+    db: Session = Depends(get_db),
+    user: User = Depends(require_permission("parcel.create")),
+):
+    """Register a bounded all-or-nothing group of parcels for one merchant."""
+    from app.models.network import Merchant
+
+    merchant = db.get(Merchant, merchant_id)
+    if merchant is None:
+        raise HTTPException(status_code=404, detail="merchant_not_found")
+    permission_keys = {p.key for role in user.roles for p in role.permissions}
+    is_member = db.execute(
+        select(merchant_users.c.user_id).where(
+            merchant_users.c.merchant_id == merchant_id,
+            merchant_users.c.user_id == user.id,
+        )
+    ).first()
+    if "merchant.manage" not in permission_keys and is_member is None:
+        raise HTTPException(status_code=404, detail="merchant_not_found")
+
+    created = []
+    try:
+        for parcel_payload in payload.parcels:
+            if parcel_payload.merchant_id not in (None, merchant_id):
+                raise HTTPException(status_code=422, detail="bulk_merchant_mismatch")
+            created.append(
+                create_parcel(
+                    db,
+                    user,
+                    parcel_payload.model_copy(update={"merchant_id": merchant_id}),
+                    commit=False,
+                )
+            )
+        db.commit()
+        for parcel in created:
+            db.refresh(parcel)
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(status_code=409, detail="bulk_parcel_conflict") from None
+    except Exception:
+        db.rollback()
+        raise
+    return MerchantBulkParcelRead(count=len(created), parcels=created)
 
 
 @router.get("/parcels/{parcel_id}", response_model=ParcelRead)

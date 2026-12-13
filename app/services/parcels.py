@@ -55,7 +55,9 @@ def ensure_station_scope(user: User, station_ids: Iterable[UUID]) -> None:
         raise HTTPException(status_code=404, detail="parcel_not_found")
 
 
-def create_parcel(db: Session, user: User, payload: ParcelCreate) -> Parcel:
+def create_parcel(
+    db: Session, user: User, payload: ParcelCreate, *, commit: bool = True
+) -> Parcel:
     ensure_station_scope(user, (payload.origin_station_id,))
     if (
         db.get(Customer, payload.sender_id) is None
@@ -115,8 +117,11 @@ def create_parcel(db: Session, user: User, payload: ParcelCreate) -> Parcel:
             recorded_at=datetime.now(UTC),
         )
     )
-    db.commit()
-    db.refresh(parcel)
+    if commit:
+        db.commit()
+        db.refresh(parcel)
+    else:
+        db.flush()
     return parcel
 
 

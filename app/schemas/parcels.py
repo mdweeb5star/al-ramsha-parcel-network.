@@ -44,6 +44,15 @@ class ParcelCreate(BaseModel):
         return self
 
 
+class MerchantBulkParcelCreate(BaseModel):
+    parcels: list[ParcelCreate] = Field(min_length=1, max_length=100)
+
+
+class MerchantBulkParcelRead(BaseModel):
+    count: int
+    parcels: list["ParcelRead"]
+
+
 class ParcelItemInput(BaseModel):
     description: str = Field(min_length=1, max_length=300)
     quantity: int = Field(default=1, ge=1, le=10000)

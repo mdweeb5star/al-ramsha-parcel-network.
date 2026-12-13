@@ -80,6 +80,34 @@ class MerchantRead(MerchantCreate):
     status: str
 
 
+class MerchantSubscriptionSummary(BaseModel):
+    id: UUID
+    status: str
+    plan_code: str
+    plan_name: str
+    currency: str
+    monthly_fee_minor: int | None
+    parcel_allowance: int | None
+    starts_on: date
+    ends_on: date
+
+
+class MerchantInvoiceSummary(BaseModel):
+    code: str
+    period_start: date
+    period_end: date
+    amount_minor: int
+    currency: str
+    status: str
+
+
+class MerchantAccountSummaryRead(BaseModel):
+    merchant_id: UUID
+    subscription: MerchantSubscriptionSummary | None
+    current_month_usage: int
+    invoices: list[MerchantInvoiceSummary]
+
+
 class MerchantUserAssign(BaseModel):
     user_id: UUID
 

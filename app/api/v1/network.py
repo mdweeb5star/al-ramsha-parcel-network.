@@ -9,6 +9,12 @@ from sqlalchemy.orm import Session
 from app.core.permissions import require_permission
 from app.core.security import hash_password
 from app.db.session import get_db
+from app.models.finance import (
+    MerchantSubscription,
+    SubscriptionInvoice,
+    SubscriptionPlan,
+    SubscriptionUsage,
+)
 from app.models.identity import Permission, Role, Station, User
 from app.models.network import (
     DriverProfile,
@@ -29,6 +35,7 @@ from app.schemas.network import (
     DriverProvisionRead,
     DriverRead,
     DriverVehicleAssign,
+    MerchantAccountSummaryRead,
     MerchantCreate,
     MerchantRead,
     MerchantUserAssign,
@@ -201,6 +208,79 @@ def create_merchant(
     return _save(db, row)
 
 
+@router.get(
+    "/merchants/{merchant_id}/account-summary",
+    response_model=MerchantAccountSummaryRead,
+    tags=["merchants"],
+)
+def merchant_account_summary(
+    merchant_id: UUID,
+    db: Session = Depends(get_db),
+    user: User = Depends(require_permission("parcel.create")),
+):
+    if db.get(Merchant, merchant_id) is None:
+        raise HTTPException(status_code=404, detail="merchant_not_found")
+    permission_keys = {permission.key for role in user.roles for permission in role.permissions}
+    if "merchant.manage" not in permission_keys and db.execute(
+        select(merchant_users.c.user_id).where(
+            merchant_users.c.merchant_id == merchant_id,
+            merchant_users.c.user_id == user.id,
+        )
+    ).first() is None:
+        raise HTTPException(status_code=404, detail="merchant_not_found")
+
+    subscription = db.scalar(
+        select(MerchantSubscription)
+        .where(MerchantSubscription.merchant_id == merchant_id)
+        .order_by(MerchantSubscription.starts_on.desc(), MerchantSubscription.created_at.desc())
+        .limit(1)
+    )
+    if subscription is None:
+        return MerchantAccountSummaryRead(
+            merchant_id=merchant_id, subscription=None, current_month_usage=0, invoices=[]
+        )
+    plan = db.get(SubscriptionPlan, subscription.plan_id)
+    if plan is None:
+        raise HTTPException(status_code=409, detail="subscription_plan_missing")
+    now = datetime.now(UTC)
+    month_start = datetime(now.year, now.month, 1, tzinfo=UTC)
+    if now.month == 12:
+        next_month = datetime(now.year + 1, 1, 1, tzinfo=UTC)
+    else:
+        next_month = datetime(now.year, now.month + 1, 1, tzinfo=UTC)
+    usage = db.scalar(
+        select(func.count(SubscriptionUsage.id)).where(
+            SubscriptionUsage.subscription_id == subscription.id,
+            SubscriptionUsage.recorded_at >= month_start,
+            SubscriptionUsage.recorded_at < next_month,
+        )
+    ) or 0
+    invoices = list(
+        db.scalars(
+            select(SubscriptionInvoice)
+            .where(SubscriptionInvoice.subscription_id == subscription.id)
+            .order_by(SubscriptionInvoice.period_start.desc())
+            .limit(24)
+        )
+    )
+    return MerchantAccountSummaryRead(
+        merchant_id=merchant_id,
+        subscription={
+            "id": subscription.id,
+            "status": subscription.status,
+            "plan_code": plan.code,
+            "plan_name": plan.name,
+            "currency": plan.currency,
+            "monthly_fee_minor": plan.monthly_fee_minor,
+            "parcel_allowance": plan.parcel_allowance,
+            "starts_on": subscription.starts_on,
+            "ends_on": subscription.ends_on,
+        },
+        current_month_usage=usage,
+        invoices=invoices,
+    )
+
+
 @router.post(
     "/merchants/{merchant_id}/users", status_code=status.HTTP_204_NO_CONTENT, tags=["merchants"]
 )
@@ -284,12 +364,18 @@ def provision_driver(
         db.add(driver_role)
         db.flush()
     driver_permissions = list(
-        db.scalars(select(Permission).where(Permission.key.in_(["delivery.operate", "cod.collect"])))
+        db.scalars(
+            select(Permission).where(Permission.key.in_(["delivery.operate", "cod.collect"]))
+        )
     )
     permission_keys = {permission.key for permission in driver_permissions}
     if "delivery.operate" not in permission_keys:
         raise HTTPException(503, "driver_permissions_not_configured")
-    if {permission.key for permission in driver_role.permissions} - {"delivery.operate", "cod.collect"}:
+    unexpected_permissions = {permission.key for permission in driver_role.permissions} - {
+        "delivery.operate",
+        "cod.collect",
+    }
+    if unexpected_permissions:
         raise HTTPException(503, "driver_role_permissions_misconfigured")
     for permission in driver_permissions:
         if permission not in driver_role.permissions:

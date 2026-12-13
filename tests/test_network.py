@@ -315,6 +315,8 @@ def test_network_master_data_and_schedule_permissions(client, db_session):
 
 
 def test_merchant_parcel_label_and_tenant_isolation(client, db_session):
+    from app.models import Parcel
+
     manager_role = Role(
         key="merchant_manager_test",
         name="Merchant Manager",
@@ -327,11 +329,12 @@ def test_merchant_parcel_label_and_tenant_isolation(client, db_session):
         roles=[manager_role],
     )
     parcel_read = Permission(key="parcel.read", description="Read parcels")
+    parcel_create = Permission(key="parcel.create", description="Create parcels")
     seller_role = Role(
         key="merchant_user_test",
         name="Merchant User",
         permissions=[
-            Permission(key="parcel.create", description="Create parcels"),
+            parcel_create,
             parcel_read,
             Permission(key="customer.create", description="Create customers"),
         ],
@@ -350,7 +353,10 @@ def test_merchant_parcel_label_and_tenant_isolation(client, db_session):
             Role(
                 key="outsider_test",
                 name="Outsider",
-                permissions=[parcel_read],
+                permissions=[
+                    parcel_read,
+                    parcel_create,
+                ],
             )
         ],
     )
@@ -405,6 +411,13 @@ def test_merchant_parcel_label_and_tenant_isolation(client, db_session):
     assert saved_subscription.status == "active"
     assert saved_subscription.merchant_id == UUID(merchant["id"])
     assert saved_subscription.starts_on <= today <= saved_subscription.ends_on
+    summary_url = f"/api/v1/merchants/{merchant['id']}/account-summary"
+    summary = client.get(summary_url, headers=seller_headers)
+    assert summary.status_code == 200, summary.text
+    assert summary.json()["subscription"]["plan_code"] == "TEST-MERCHANT-PLAN"
+    assert summary.json()["current_month_usage"] == 0
+    assert summary.json()["invoices"] == []
+    assert client.get(summary_url, headers=outsider_headers).status_code == 404
     sender = client.post("/api/v1/customers", json={"name": "Sender"}, headers=manager_headers)
     assert sender.status_code == 403
     sender = client.post(
@@ -427,6 +440,30 @@ def test_merchant_parcel_label_and_tenant_isolation(client, db_session):
     )
     assert parcel.status_code == 201, parcel.text
     assert len(parcel.json()["tracking_number"]) == 32
+    bulk_url = f"/api/v1/merchants/{merchant['id']}/parcels/bulk"
+    bulk_row = {
+        "sender_id": sender["id"],
+        "recipient_id": recipient["id"],
+        "origin_station_id": str(origin.id),
+        "destination_station_id": str(destination.id),
+    }
+    mismatch = client.post(
+        bulk_url,
+        json={"parcels": [bulk_row, {**bulk_row, "merchant_id": str(UUID(int=999))}]},
+        headers=seller_headers,
+    )
+    assert mismatch.status_code == 422
+    assert db_session.query(Parcel).count() == 1
+    bulk = client.post(
+        bulk_url,
+        json={"parcels": [bulk_row, {**bulk_row, "special_handling_notes": "Fragile"}]},
+        headers=seller_headers,
+    )
+    assert bulk.status_code == 201, bulk.text
+    assert bulk.json()["count"] == 2
+    assert len(bulk.json()["parcels"]) == 2
+    assert all(row["merchant_id"] == merchant["id"] for row in bulk.json()["parcels"])
+    assert db_session.query(Parcel).count() == 3
     label = client.get(f"/api/v1/parcels/{parcel.json()['id']}/label", headers=seller_headers)
     assert label.status_code == 200
     assert label.json()["qr_payload"] == parcel.json()["tracking_number"]
@@ -434,3 +471,5 @@ def test_merchant_parcel_label_and_tenant_isolation(client, db_session):
         client.get(f"/api/v1/parcels/{parcel.json()['id']}", headers=outsider_headers).status_code
         == 404
     )
+    denied_bulk = client.post(bulk_url, json={"parcels": [bulk_row]}, headers=outsider_headers)
+    assert denied_bulk.status_code == 404
