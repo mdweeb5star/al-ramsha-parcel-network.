@@ -39,6 +39,7 @@ def test_admin_can_create_list_and_audit_internal_users(client, db_session):
         ["user.read", "user.manage", "role.read", "role.manage"],
     )
     db_session.add(Role(key="warehouse_manager", name="Warehouse Manager"))
+    db_session.add(Permission(key="admin.test.permission", description="Test permission"))
     station = Station(code="ADMIN-01", name="Admin Station")
     db_session.add(station)
     db_session.commit()
@@ -68,6 +69,36 @@ def test_admin_can_create_list_and_audit_internal_users(client, db_session):
     assert audit.status_code == 200
     assert audit.json()[0]["action"] == "user.created"
     assert audit.json()[0]["target_user_id"] == user["id"]
+
+    changed_role = client.put(
+        "/api/v1/admin/roles/warehouse_manager/permissions",
+        headers=headers,
+        json={"permission_keys": ["admin.test.permission"]},
+    )
+    assert changed_role.status_code == 200
+    assert changed_role.json()["permission_keys"] == ["admin.test.permission"]
+    assert client.get("/api/v1/admin/permissions", headers=headers).status_code == 200
+    audit = client.get("/api/v1/admin/audit-events", headers=headers).json()
+    assert any(event["action"] == "role.permissions_updated" for event in audit)
+
+
+def test_deactivating_user_revokes_existing_access_token(client, db_session):
+    admin = _user(
+        db_session,
+        "deactivation-admin@example.test",
+        "platform_admin",
+        ["user.manage", "role.manage"],
+    )
+    target = _user(db_session, "deactivate-me@example.test", "station_staff", [])
+    target_headers = _headers(client, target.email)
+    response = client.patch(
+        f"/api/v1/admin/users/{target.id}",
+        headers=_headers(client, admin.email),
+        json={"is_active": False},
+    )
+    assert response.status_code == 200
+    assert response.json()["is_active"] is False
+    assert client.get("/api/v1/auth/me", headers=target_headers).status_code == 401
 
 
 def test_admin_permissions_are_separate_and_self_lockout_is_blocked(client, db_session):
