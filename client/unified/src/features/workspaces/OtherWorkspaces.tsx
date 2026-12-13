@@ -23,6 +23,7 @@ const copy = {
     supportOwner: "Accountable manager", supportHours: "Coverage hours", escalation: "Escalation", urgentEscalation: "For security, data, service outage, or financial incidents, contact the platform administrator immediately. Unresolved standard issues escalate after one coverage hour.", supportUnavailable: "Support contact is not configured on this server.",
     financeSetup: "Finance workspace", configurations: "Versioned configuration", accountSetup: "Chart of accounts", plans: "Subscription plans", subscriptions: "Merchant subscriptions", addSubscription: "Create subscription", startsOn: "Starts on", endsOn: "Ends on", issueInvoice: "Issue invoice", invoices: "Invoices", invoicePeriodStart: "Invoice period start", invoicePeriodEnd: "Invoice period end", recordInvoicePayment: "Record invoice payment", paymentMethod: "Payment method", confirmInvoicePayment: "Confirm that this invoice has been paid before recording it.", amount: "Amount", period: "Period", addAccount: "Create account", addConfig: "Save configuration draft", addPlan: "Save plan draft", approve: "Activate (second approver)", currency: "Currency (3 letter code)", accountCode: "Account code", accountName: "Account name", accountType: "Account type", merchantUuid: "Merchant ID (for merchant-specific liability/receivable)", configKey: "Configuration key", configJson: "JSON value", configHint: "Use the mapping form below to map accounts by currency. Cash mappings require an asset account; revenue mappings require a revenue account.", mappingSetup: "Account mappings", mappingKey: "Mapping", mappingAccount: "Financial account", saveMappingDraft: "Save mapping draft", feeMinor: "Monthly fee (ledger units; 1 LYD = 1,000)", allowance: "Monthly parcel allowance", effectiveFrom: "Effective from", month: "month", parcels: "parcels/month", negotiated: "Negotiated plan (not activated)", draft: "Draft", active: "Active", loadFinanceError: "Could not load finance setup. Check the account permissions and API.", saved: "Saved", noItems: "No records yet.", noLedger: "Enter only owner-approved monthly prices and financial rules. Recipient home delivery is 10 LYD at the door; merchant-paid home delivery is added to the monthly invoice. Expense and driver payments use a manually entered amount and require a second approver.", vouchers: "Expenses and driver payments", voucherKind: "Voucher type", operatingExpense: "Operating expense", driverPayment: "Driver payment", amountMinor: "Amount (ledger units; 1 LYD = 1,000)", description: "Description", debitAccount: "Expense account", creditAccount: "Cash/asset account", driverUuid: "Driver user ID (driver payments only)", paymentReference: "Payment reference", createVoucher: "Create voucher draft", approveVoucher: "Approve", payVoucher: "Record payment", trialBalance: "Trial balance", netDebit: "Net debit", noLedgerRows: "No posted journal lines yet.", reversals: "Journal reversals", reversalSource: "Source posted journal", reversalReason: "Reason for reversal", requestReversal: "Request exact full reversal", reversalReference: "Refund or correction reference", reversalOnlyFull: "Creates an exact full reversal of the selected posted journal. A different user must approve it; partial refunds are not supported.",
     tableEmpty: "No records returned.", id: "ID", code: "Code", name: "Name", state: "Status", actions: "Actions",
+    scheduleManager: "Mobile station schedules", scheduleStation: "Station", scheduleService: "Services", scheduleCollection: "Collection", scheduleDistribution: "Distribution", scheduleWeekdays: "Operating days", scheduleStart: "Starts at", scheduleEnd: "Ends at", scheduleCreate: "Add selected schedules", scheduleCreated: "Schedules saved", scheduleExisting: "Already configured", scheduleEmpty: "No schedule configured for this station.", scheduleMon: "Monday", scheduleTue: "Tuesday", scheduleWed: "Wednesday", scheduleThu: "Thursday", scheduleFri: "Friday", scheduleSat: "Saturday", scheduleSun: "Sunday", schedulePartial: "Some schedules could not be saved. Refresh and review the listed schedules.", inactive: "Inactive",
     provisionDriver: "Create driver account", driverName: "Driver full name", driverEmail: "Driver email", driverPhone: "Phone number", driverStation: "Mobile station", initialPassword: "Initial password (12 characters minimum)", createDriver: "Create driver", driverCreated: "Driver account created", passwordShareNote: "Share the initial password with the driver through a private channel. It is never displayed again.", chooseStation: "Select an active mobile station", driverCreateError: "Could not create the driver account. Check station, email, and permissions.",
   },
   ar: {
@@ -38,6 +39,7 @@ const copy = {
     customerApi: "واجهات الخدمة الذاتية للعملاء غير متاحة بعد. يمكن استخدام التتبع العام الذي لا يعرض البيانات الشخصية.", trackParcel: "تتبع طرد", trackingNumber: "رقم التتبع", currentStatus: "الحالة الحالية", history: "سجل الحالات", trackingNotFound: "لم يُعثر على طرد بهذا الرقم.", workspaceApi: "لا يملك هذا الحساب صلاحية البحث عن الطرود.", tableEmpty: "لا توجد سجلات.", id: "المعرّف", code: "الرمز", name: "الاسم", state: "الحالة", actions: "الإجراءات",
     financeSetup: "المساحة المالية", configurations: "الإعدادات ذات الإصدارات", accountSetup: "دليل الحسابات", plans: "خطط الاشتراك", subscriptions: "اشتراكات التجار", addSubscription: "إنشاء اشتراك", startsOn: "تاريخ البدء", endsOn: "تاريخ الانتهاء", issueInvoice: "إصدار فاتورة", invoices: "الفواتير", invoicePeriodStart: "بداية فترة الفاتورة", invoicePeriodEnd: "نهاية فترة الفاتورة", recordInvoicePayment: "تسجيل سداد الفاتورة", paymentMethod: "طريقة الدفع", confirmInvoicePayment: "تأكد من سداد الفاتورة قبل تسجيل الدفع.", amount: "المبلغ", period: "الفترة", addAccount: "إنشاء حساب", addConfig: "حفظ مسودة إعداد", addPlan: "حفظ مسودة خطة", approve: "تفعيل (بموافقة مستخدم ثانٍ)", currency: "العملة (3 أحرف)", accountCode: "رمز الحساب", accountName: "اسم الحساب", accountType: "نوع الحساب", merchantUuid: "معرّف التاجر (لحساب التزام/ذمم خاص بالتاجر)", configKey: "مفتاح الإعداد", configJson: "قيمة JSON", configHint: "استخدم النموذج أدناه لربط الحسابات بالعملة. يتطلب النقد حساب أصول والإيراد حساب إيراد.", mappingSetup: "ربط الحسابات", mappingKey: "نوع الربط", mappingAccount: "الحساب المالي", saveMappingDraft: "حفظ مسودة الربط", feeMinor: "الرسوم الشهرية (وحدات الدفتر؛ 1 د.ل = 1000 وحدة)", allowance: "حد الطرود الشهري", effectiveFrom: "تاريخ السريان", month: "شهرياً", parcels: "طرداً/شهر", negotiated: "خطة بتسعير متفاوض عليه (غير مفعلة)", draft: "مسودة", active: "نشط", loadFinanceError: "تعذر تحميل إعداد المالية. تحقق من الصلاحيات وواجهة API.", saved: "تم الحفظ", noItems: "لا توجد سجلات بعد.", noLedger: "أدخل فقط الرسوم الشهرية والقواعد التي اعتمدها المالك. رسوم التوصيل المنزلي على المستلم هي 10 د.ل عند الباب؛ ورسوم التاجر تُضاف إلى الفاتورة الشهرية. تتطلب المصروفات ومدفوعات السائقين مبلغاً يدوياً وموافقة مستخدم ثانٍ.", vouchers: "المصروفات ومدفوعات السائقين", voucherKind: "نوع السند", operatingExpense: "مصروف تشغيلي", driverPayment: "دفعة سائق", amountMinor: "المبلغ (وحدات الدفتر؛ 1 د.ل = 1000 وحدة)", description: "الوصف", debitAccount: "حساب المصروف", creditAccount: "الحساب النقدي/الأصول", driverUuid: "معرّف مستخدم السائق (للدفعات فقط)", paymentReference: "مرجع الدفع", createVoucher: "إنشاء مسودة سند", approveVoucher: "موافقة", payVoucher: "تسجيل الدفع", trialBalance: "ميزان المراجعة", netDebit: "صافي المدين", noLedgerRows: "لا توجد قيود مرحلة بعد.", reversals: "عكس القيود المالية", reversalSource: "القيد الأصلي المُرحّل", reversalReason: "سبب العكس", requestReversal: "طلب عكس كامل للقيد", reversalReference: "مرجع الاسترداد أو التصحيح", reversalOnlyFull: "ينشئ عكساً كاملاً مطابقاً للقيد المختار. يجب أن يعتمده مستخدم ثانٍ؛ الاسترداد الجزئي غير مدعوم.",
     provisionDriver: "إنشاء حساب سائق", driverName: "الاسم الكامل للسائق", driverEmail: "بريد السائق الإلكتروني", driverPhone: "رقم الهاتف", driverStation: "المحطة المتنقلة", initialPassword: "كلمة المرور الأولية (12 حرفاً على الأقل)", createDriver: "إنشاء السائق", driverCreated: "تم إنشاء حساب السائق", passwordShareNote: "شارك كلمة المرور الأولية مع السائق عبر قناة خاصة. لن تُعرض مرة أخرى.", chooseStation: "اختر محطة متنقلة نشطة", driverCreateError: "تعذر إنشاء حساب السائق. تحقق من المحطة والبريد والصلاحيات.",
+    scheduleManager: "جداول المحطات المتنقلة", scheduleStation: "المحطة", scheduleService: "الخدمات", scheduleCollection: "الاستلام", scheduleDistribution: "التوزيع", scheduleWeekdays: "أيام العمل", scheduleStart: "من الساعة", scheduleEnd: "حتى الساعة", scheduleCreate: "إضافة الجداول المحددة", scheduleCreated: "تم حفظ الجداول", scheduleExisting: "مُعد مسبقاً", scheduleEmpty: "لا يوجد جدول لهذه المحطة.", scheduleMon: "الاثنين", scheduleTue: "الثلاثاء", scheduleWed: "الأربعاء", scheduleThu: "الخميس", scheduleFri: "الجمعة", scheduleSat: "السبت", scheduleSun: "الأحد", schedulePartial: "تعذر حفظ بعض الجداول. حدّث القائمة وراجع الجداول الظاهرة.", inactive: "غير نشط",
   },
 } satisfies Record<Language, Record<string, string>>;
 
@@ -94,11 +96,97 @@ function Operations({ token, language }: { token: string; language: Language }) 
   return <Page title={t.operations}>
     <div className="section-heading"><span>{loading ? t.loading : ""}</span><button className="secondary-button" onClick={() => void load()}>{t.refresh}</button></div>
     <DriverProvisionForm token={token} language={language} stations={data.stations ?? []} onCreated={() => void load()} />
+    <ScheduleManager token={token} language={language} stations={data.stations ?? []} />
     <div className="ops-grid">{operationResources.map(([key]) => <section className="info-card ops-card" key={key}>
       <div className="section-heading"><h2>{t[key]}</h2><span className="status-pill">{data[key]?.length ?? 0}</span></div>
       {errors[key] ? <p className="form-error">{errors[key] === "permission_denied" ? t.denied : t.error}</p> : data[key]?.length ? <div className="resource-list">{data[key].map((row, index) => <article className="resource-row" key={String(row.id ?? row.code ?? index)}><strong>{String(row.name ?? row.trading_name ?? row.plate_number ?? row.user_id ?? row.code ?? row.id)}</strong><span>{String(row.code ?? row.legal_name ?? row.status ?? (row.is_active === undefined ? "" : row.is_active ? "Active" : "Inactive"))}</span></article>)}</div> : <p>{loading ? t.loading : t.tableEmpty}</p>}
     </section>)}</div>
   </Page>;
+}
+
+function ScheduleManager({ token, language, stations }: { token: string; language: Language; stations: Resource[] }) {
+  const t = copy[language];
+  const activeStations = stations.filter((station) => station.is_active === true);
+  const [stationId, setStationId] = useState("");
+  const [schedules, setSchedules] = useState<Resource[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState("");
+  const [error, setError] = useState("");
+  const [weekdays, setWeekdays] = useState<number[]>([0, 1, 2, 3, 4, 5, 6]);
+  const [services, setServices] = useState<string[]>(["collection", "distribution"]);
+  const dayLabels = [t.scheduleMon, t.scheduleTue, t.scheduleWed, t.scheduleThu, t.scheduleFri, t.scheduleSat, t.scheduleSun];
+
+  useEffect(() => {
+    if (!stationId && activeStations.length) setStationId(String(activeStations[0].id));
+  }, [activeStations, stationId]);
+
+  async function loadSchedules() {
+    if (!stationId) { setSchedules([]); return; }
+    try {
+      setSchedules(await apiRequest<Resource[]>(`/mobile-stations/${encodeURIComponent(stationId)}/schedules`, token));
+      setError("");
+    } catch (cause) {
+      setSchedules([]);
+      setError(cause instanceof Error && cause.message === "permission_denied" ? t.denied : t.error);
+    }
+  }
+  useEffect(() => { void loadSchedules(); }, [stationId, token]);
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!stationId || !weekdays.length || !services.length) return;
+    const form = new FormData(event.currentTarget);
+    const startsAt = String(form.get("starts_at"));
+    const endsAt = String(form.get("ends_at"));
+    if (endsAt <= startsAt) { setError(t.schedulePartial); return; }
+    setBusy(true); setError(""); setResult("");
+    let created = 0;
+    let failed = 0;
+    try {
+      for (const serviceType of services) {
+        for (const weekday of weekdays) {
+          const alreadyExists = schedules.some((row) => row.service_type === serviceType && Number(row.weekday) === weekday && String(row.starts_at).slice(0, 5) === startsAt);
+          if (alreadyExists) continue;
+          try {
+            await apiRequest<Resource>(`/mobile-stations/${encodeURIComponent(stationId)}/schedules`, token, {
+              method: "POST", headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ service_type: serviceType, weekday, starts_at: startsAt, ends_at: endsAt }),
+            });
+            created += 1;
+          } catch { failed += 1; }
+        }
+      }
+      await loadSchedules();
+      if (created) setResult(`${t.scheduleCreated}: ${created}${failed ? ` · ${t.schedulePartial}` : ""}`);
+      else if (!failed) setResult(t.scheduleExisting);
+      if (failed) setError(t.schedulePartial);
+    } finally { setBusy(false); }
+  }
+
+  function toggleService(value: string) {
+    setServices((current) => current.includes(value) ? current.filter((item) => item !== value) : [...current, value]);
+  }
+
+  function toggleWeekday(value: number) {
+    setWeekdays((current) => current.includes(value) ? current.filter((item) => item !== value) : [...current, value]);
+  }
+
+  return <section className="info-card workflow-card">
+    <h2>{t.scheduleManager}</h2>
+    {!activeStations.length ? <p>{t.chooseStation}</p> : <>
+      <label><span>{t.scheduleStation}</span><select value={stationId} onChange={(event) => setStationId(event.target.value)}>{activeStations.map((station) => <option key={String(station.id)} value={String(station.id)}>{String(station.code)} — {String(station.name)}</option>)}</select></label>
+      <form className="action-form two-column" onSubmit={(event) => void submit(event)}>
+        <fieldset className="workspace-field"><legend>{t.scheduleService}</legend>{[["collection", t.scheduleCollection], ["distribution", t.scheduleDistribution]].map(([value, label]) => <label key={value}><input type="checkbox" checked={services.includes(value)} onChange={() => toggleService(value)} /> {label}</label>)}</fieldset>
+        <fieldset className="workspace-field"><legend>{t.scheduleWeekdays}</legend><div className="weekday-options">{dayLabels.map((label, weekday) => <label key={weekday}><input type="checkbox" checked={weekdays.includes(weekday)} onChange={() => toggleWeekday(weekday)} /> {label}</label>)}</div></fieldset>
+        <Field label={t.scheduleStart} name="starts_at" type="time" defaultValue="09:00" required />
+        <Field label={t.scheduleEnd} name="ends_at" type="time" defaultValue="19:00" required />
+        <button className="primary-button" disabled={busy || !weekdays.length || !services.length}>{busy ? t.busy : t.scheduleCreate}</button>
+      </form>
+      {error && <p className="form-error" role="alert">{error}</p>}
+      {result && <p className="notice-card action-result" role="status">{result}</p>}
+      {schedules.length ? <div className="resource-list">{schedules.map((row) => <article className="resource-row" key={String(row.id)}><strong>{row.service_type === "collection" ? t.scheduleCollection : t.scheduleDistribution} · {dayLabels[Number(row.weekday)]}</strong><span>{String(row.starts_at).slice(0, 5)}–{String(row.ends_at).slice(0, 5)} · {row.is_active ? t.active : t.inactive}</span></article>)}</div> : !error && <p>{t.scheduleEmpty}</p>}
+    </>}
+  </section>;
 }
 
 function DriverProvisionForm({ token, language, stations, onCreated }: { token: string; language: Language; stations: Resource[]; onCreated: () => void }) {

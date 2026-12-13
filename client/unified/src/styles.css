@@ -102,10 +102,14 @@ button:disabled { opacity: .58; cursor: wait; }
 .action-form { display: grid; width: 100%; gap: 14px; margin-top: 4px; }
 .action-form.two-column { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .workspace-field { display: grid; gap: 7px; color: #42524c; font-size: 12px; font-weight: 600; }
-.workspace-field input, .workspace-field select, .workspace-field textarea { width: 100%; min-width: 0; min-height: 42px; padding: 9px 11px; border: 1px solid #d7dfd8; border-radius: 8px; outline: 0; color: #172b27; background: white; }
+.workspace-field input:not([type="checkbox"]), .workspace-field select, .workspace-field textarea { width: 100%; min-width: 0; min-height: 42px; padding: 9px 11px; border: 1px solid #d7dfd8; border-radius: 8px; outline: 0; color: #172b27; background: white; }
 .workspace-field textarea { resize: vertical; font-family: ui-monospace, Consolas, monospace; font-size: 12px; }
 .workspace-field input:focus { border-color: var(--green-2); box-shadow: 0 0 0 3px #20594f1a; }
 .workspace-field input[readonly] { color: #6e7c74; background: #f5f7f4; }
+fieldset.workspace-field { min-width: 0; margin: 0; padding: 12px; border: 1px solid #d7dfd8; border-radius: 8px; }
+.workspace-field input[type="checkbox"] { width: 18px; min-height: 18px; margin: 0; accent-color: var(--green-2); }
+fieldset.workspace-field > label, .weekday-options label { display: flex; align-items: center; gap: 7px; font-weight: 500; }
+.weekday-options { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
 .helper-copy { color: #738079; font-size: 12px; line-height: 1.55; }
 .action-result { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-top: 18px; }
 .lookup-result { width: 100%; margin-top: 14px; }
