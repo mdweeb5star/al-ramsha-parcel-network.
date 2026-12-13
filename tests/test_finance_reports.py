@@ -16,7 +16,7 @@ def test_general_ledger_filters_period_and_carries_opening_balance(client, db_se
     )
     account = FinancialAccount(
         code="LEDGER-CASH",
-        name="Ledger cash account",
+        name="=Ledger cash account",
         account_type="asset",
         currency="LYD",
     )
@@ -41,7 +41,7 @@ def test_general_ledger_filters_period_and_carries_opening_balance(client, db_se
             reference_type="test",
             reference_id=key,
             currency="LYD",
-            description=f"Ledger report {key}",
+            description="=SUM(1,1)" if key == "debit" else f"Ledger report {key}",
             posted_by=user.id,
             posted_at=posted_at,
         )
@@ -96,6 +96,37 @@ def test_general_ledger_filters_period_and_carries_opening_balance(client, db_se
     assert len(next_page.json()["entries"]) == 1
     assert next_page.json()["entries"][0]["running_net_debit_minor"] == 1450
 
+    trial_export = client.get(
+        "/api/v1/finance/reports/trial-balance/export.csv",
+        params={"period_start": "2027-01-01", "period_end": "2027-01-31"},
+        headers=headers,
+    )
+    assert trial_export.status_code == 200
+    assert trial_export.headers["content-type"].startswith("text/csv")
+    assert trial_export.headers["cache-control"] == "no-store"
+    assert trial_export.content.startswith(b"\xef\xbb\xbf")
+    trial_csv = trial_export.content.decode("utf-8-sig")
+    assert "account_id,account_code,account_name,account_type,currency" in trial_csv
+    assert "'=Ledger cash account" in trial_csv
+    assert "LEDGER-CASH" in trial_csv
+
+    ledger_export = client.get(
+        "/api/v1/finance/reports/general-ledger/export.csv",
+        params={
+            "account_id": str(account.id),
+            "period_start": "2027-01-01",
+            "period_end": "2027-01-31",
+            "limit": 1,
+        },
+        headers=headers,
+    )
+    assert ledger_export.status_code == 200
+    assert ledger_export.headers["cache-control"] == "no-store"
+    ledger_csv = ledger_export.content.decode("utf-8-sig")
+    assert "posted_at,journal_id,journal_line_id,reference_type,reference_id" in ledger_csv
+    assert "'=SUM(1,1)" in ledger_csv
+    assert ",debit,500,1700" in ledger_csv
+
 
 def test_general_ledger_requires_permission_and_rejects_invalid_report_period(client, db_session):
     user = User(
@@ -129,6 +160,12 @@ def test_general_ledger_requires_permission_and_rejects_invalid_report_period(cl
         headers=headers,
     )
     assert denied.status_code == 403
+    assert (
+        client.get(
+            "/api/v1/finance/reports/trial-balance/export.csv", headers=headers
+        ).status_code
+        == 403
+    )
 
     authorized_user = User(
         email="ledger-access@example.test",

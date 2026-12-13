@@ -7,6 +7,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.api.dependencies import get_current_user
+from app.core.csv_export import csv_response
 from app.core.permissions import require_permission
 from app.db.session import get_db
 from app.models.identity import User
@@ -145,9 +146,6 @@ def export_merchant_parcels_csv(
     user: User = Depends(require_permission("parcel.read")),
 ):
     """Export shipment references only; customer names and contact details are excluded."""
-    import csv
-    import io
-
     from app.models.network import Merchant
 
     permission_keys = {p.key for role in user.roles for p in role.permissions}
@@ -169,25 +167,14 @@ def export_merchant_parcels_csv(
         .offset(offset)
         .limit(limit)
     )
-    output = io.StringIO(newline="")
-    writer = csv.writer(output, lineterminator="\r\n")
-    writer.writerow(["tracking_number", "status", "version", "created_at"])
-    for parcel in parcels:
-        tracking_number = parcel.tracking_number
-        if tracking_number.lstrip(" \t\r\n").startswith(("=", "+", "-", "@")):
-            tracking_number = "'" + tracking_number
-        writer.writerow(
-            [tracking_number, str(parcel.status), parcel.version, parcel.created_at.isoformat()]
-        )
-    return Response(
-        content="\ufeff" + output.getvalue(),
-        media_type="text/csv; charset=utf-8",
-        headers={
-            "Content-Disposition": (
-                f'attachment; filename="al-ramsha-merchant-{merchant_id}-shipments.csv"'
-            ),
-            "Cache-Control": "no-store",
-        },
+    rows = (
+        [parcel.tracking_number, str(parcel.status), parcel.version, parcel.created_at.isoformat()]
+        for parcel in parcels
+    )
+    return csv_response(
+        f"al-ramsha-merchant-{merchant_id}-shipments.csv",
+        ["tracking_number", "status", "version", "created_at"],
+        rows,
     )
 
 

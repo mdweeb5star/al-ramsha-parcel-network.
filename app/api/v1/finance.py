@@ -3,9 +3,11 @@ from decimal import Decimal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi.responses import Response
 from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 
+from app.core.csv_export import csv_response
 from app.core.permissions import require_permission
 from app.db.session import get_db
 from app.models.finance import (
@@ -151,6 +153,46 @@ def trial_balance(
     )
 
 
+@router.get(
+    "/reports/trial-balance/export.csv",
+    response_class=Response,
+    summary="Export trial balance as CSV",
+)
+def export_trial_balance_csv(
+    period_start: date | None = None,
+    period_end: date | None = None,
+    db: Session = Depends(get_db),
+    user: User = Depends(require_permission("finance.read")),
+):
+    report = trial_balance(period_start, period_end, db, user)
+    return csv_response(
+        "al-ramsha-trial-balance.csv",
+        [
+            "account_id",
+            "account_code",
+            "account_name",
+            "account_type",
+            "currency",
+            "debits_minor",
+            "credits_minor",
+            "net_debit_minor",
+        ],
+        (
+            [
+                line.account_id,
+                line.account_code,
+                line.account_name,
+                line.account_type,
+                line.currency,
+                line.debits_minor,
+                line.credits_minor,
+                line.net_debit_minor,
+            ]
+            for line in report.lines
+        ),
+    )
+
+
 @router.get("/reports/general-ledger", response_model=GeneralLedgerRead)
 def general_ledger(
     account_id: UUID,
@@ -285,6 +327,54 @@ def general_ledger(
         limit=limit,
         total=total,
         entries=entries,
+    )
+
+
+@router.get(
+    "/reports/general-ledger/export.csv",
+    response_class=Response,
+    summary="Export the selected general-ledger page as CSV",
+)
+def export_general_ledger_csv(
+    account_id: UUID,
+    period_start: date | None = None,
+    period_end: date | None = None,
+    offset: int = Query(default=0, ge=0, le=50000),
+    limit: int = Query(default=50, ge=1, le=100),
+    db: Session = Depends(get_db),
+    user: User = Depends(require_permission("finance.read")),
+):
+    # Share the same report calculation so CSV running balances match the API report exactly.
+    report = general_ledger(account_id, period_start, period_end, offset, limit, db, user)
+    return csv_response(
+        f"al-ramsha-ledger-{report.account_code}-page-{offset + 1}.csv",
+        [
+            "posted_at",
+            "journal_id",
+            "journal_line_id",
+            "reference_type",
+            "reference_id",
+            "description",
+            "currency",
+            "side",
+            "amount_minor",
+            "running_net_debit_minor",
+        ],
+        (
+            [
+                entry.posted_at.isoformat(),
+                entry.journal_id,
+                entry.journal_line_id,
+                entry.reference_type,
+                entry.reference_id,
+                entry.description,
+                entry.currency,
+                entry.side,
+                entry.amount_minor,
+                entry.running_net_debit_minor,
+            ]
+            for entry in report.entries
+        ),
     )
 
 

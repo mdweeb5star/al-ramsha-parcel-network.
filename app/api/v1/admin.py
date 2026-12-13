@@ -1,5 +1,3 @@
-import csv
-import io
 import json
 from datetime import UTC, datetime
 from uuid import UUID
@@ -10,6 +8,7 @@ from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
+from app.core.csv_export import csv_response
 from app.core.permissions import require_permission
 from app.core.security import hash_password
 from app.db.session import get_db
@@ -103,28 +102,6 @@ def list_users(
     return [_read_user(user) for user in users]
 
 
-def _csv_cell(value: object) -> str:
-    text = "" if value is None else str(value)
-    if text.lstrip(" \t\r\n").startswith(("=", "+", "-", "@")):
-        return "'" + text
-    return text
-
-
-def _csv_response(filename: str, headers: list[str], rows: list[list[object]]) -> Response:
-    buffer = io.StringIO(newline="")
-    writer = csv.writer(buffer, lineterminator="\r\n")
-    writer.writerow(headers)
-    writer.writerows([_csv_cell(value) for value in row] for row in rows)
-    return Response(
-        content="\ufeff" + buffer.getvalue(),
-        media_type="text/csv; charset=utf-8",
-        headers={
-            "Content-Disposition": f'attachment; filename="{filename}"',
-            "Cache-Control": "no-store",
-        },
-    )
-
-
 @router.get("/users/export.csv", response_class=Response, summary="Export internal users as CSV")
 def export_users_csv(
     limit: int = Query(default=2000, ge=1, le=2000),
@@ -151,7 +128,7 @@ def export_users_csv(
         ]
         for user in users
     ]
-    return _csv_response(
+    return csv_response(
         "al-ramsha-users.csv",
         ["user_id", "email", "full_name", "is_active", "station_id", "roles", "created_at"],
         rows,
@@ -411,7 +388,7 @@ def export_admin_audit_events_csv(
         ]
         for event in events
     ]
-    return _csv_response(
+    return csv_response(
         "al-ramsha-admin-audit.csv",
         ["event_id", "created_at", "actor_id", "target_user_id", "action", "details_json"],
         rows,

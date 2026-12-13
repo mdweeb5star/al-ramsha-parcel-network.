@@ -983,6 +983,34 @@ function FinanceWorkspace({ token, language }: { token: string; language: Langua
     } catch (cause) { setError(cause instanceof Error ? cause.message : t.loadFinanceError); }
     finally { setBusy(false); }
   }
+  async function exportTrialBalance() {
+    setError("");
+    try {
+      await downloadCsv(
+        "/finance/reports/trial-balance/export.csv",
+        token,
+        "al-ramsha-trial-balance.csv",
+      );
+    } catch (cause) { setError(cause instanceof Error ? cause.message : t.loadFinanceError); }
+  }
+  async function exportLedgerPage() {
+    if (!ledgerQuery) return;
+    setError("");
+    const params = new URLSearchParams({
+      account_id: ledgerQuery.account_id,
+      offset: String(ledgerOffset),
+      limit: String(ledgerPageSize),
+    });
+    if (ledgerQuery.period_start) params.set("period_start", ledgerQuery.period_start);
+    if (ledgerQuery.period_end) params.set("period_end", ledgerQuery.period_end);
+    try {
+      await downloadCsv(
+        `/finance/reports/general-ledger/export.csv?${params.toString()}`,
+        token,
+        `al-ramsha-ledger-${ledgerQuery.account_id}-page-${ledgerOffset + 1}.csv`,
+      );
+    } catch (cause) { setError(cause instanceof Error ? cause.message : t.loadFinanceError); }
+  }
   async function loadLedger(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const values = new FormData(event.currentTarget);
@@ -1048,11 +1076,11 @@ function FinanceWorkspace({ token, language }: { token: string; language: Langua
         <Field label={t.ledgerStart} name="period_start" type="date" /><Field label={t.ledgerEnd} name="period_end" type="date" />
         <button className="primary-button" disabled={busy || data.accounts.length === 0}>{t.loadLedger}</button>
       </form>{ledger && <>
-        <div className="resource-list"><article className="resource-row"><strong>{String(ledger.account_code)} · {String(ledger.currency)}</strong><span>{t.ledgerOpening}: {String(ledger.opening_net_debit_minor)} · {t.ledgerDebits}: {String(ledger.period_debits_minor)} · {t.ledgerCredits}: {String(ledger.period_credits_minor)} · {t.ledgerClosing}: {String(ledger.closing_net_debit_minor)}</span></article></div>
+        <div className="section-heading"><span>{String(ledger.account_code)} · {String(ledger.currency)}</span><button className="secondary-button" type="button" disabled={busy} onClick={() => void exportLedgerPage()}>{language === "ar" ? "تنزيل صفحة دفتر الأستاذ CSV" : "Download ledger page CSV"}</button></div><div className="resource-list"><article className="resource-row"><strong>{String(ledger.account_code)} · {String(ledger.currency)}</strong><span>{t.ledgerOpening}: {String(ledger.opening_net_debit_minor)} · {t.ledgerDebits}: {String(ledger.period_debits_minor)} · {t.ledgerCredits}: {String(ledger.period_credits_minor)} · {t.ledgerClosing}: {String(ledger.closing_net_debit_minor)}</span></article></div>
         <div className="resource-list">{(Array.isArray(ledger.entries) ? ledger.entries as Resource[] : []).map((entry) => <article className="resource-row" key={String(entry.journal_line_id)}><strong>{String(entry.posted_at)} · {String(entry.reference_type)} · {String(entry.reference_id ?? "")}</strong><span>{String(entry.description)} · {String(entry.side)} {String(entry.amount_minor)} · {t.ledgerRunning}: {String(entry.running_net_debit_minor)}</span></article>)}{Number(ledger.total ?? 0) === 0 && <p>{t.ledgerEmpty}</p>}</div>
         <div className="section-heading"><button className="secondary-button" disabled={busy || ledgerOffset === 0 || !ledgerQuery} onClick={() => ledgerQuery && void fetchLedger(ledgerQuery, Math.max(0, ledgerOffset - ledgerPageSize))}>{t.previousPage}</button><span>{ledgerOffset + 1}–{Math.min(ledgerOffset + ledgerPageSize, Number(ledger.total ?? 0))} {t.inventoryOf} {String(ledger.total ?? 0)}</span><button className="secondary-button" disabled={busy || ledgerOffset + ledgerPageSize >= Number(ledger.total ?? 0) || !ledgerQuery} onClick={() => ledgerQuery && void fetchLedger(ledgerQuery, ledgerOffset + ledgerPageSize)}>{t.nextPage}</button></div>
       </>}</section>
-      <section className="info-card workflow-card"><h2>{t.trialBalance}</h2><div className="resource-list">{data.trialBalance.lines.map((line) => <article className="resource-row" key={String(line.account_id)}><strong>{String(line.account_code)} · {String(line.currency)}</strong><span>{t.netDebit}: {String(line.net_debit_minor)}</span></article>)}{!data.trialBalance.lines.length && <p>{t.noLedgerRows}</p>}</div><div className="resource-list">{Object.entries(data.trialBalance.totals_by_currency).map(([currency, total]) => <article className="resource-row" key={currency}><strong>{currency}</strong><span>Dr {String(total.debits_minor)} / Cr {String(total.credits_minor)}</span></article>)}</div></section>
+      <section className="info-card workflow-card"><div className="section-heading"><h2>{t.trialBalance}</h2><button className="secondary-button" type="button" disabled={busy} onClick={() => void exportTrialBalance()}>{language === "ar" ? "تنزيل ميزان المراجعة CSV" : "Download trial balance CSV"}</button></div><div className="resource-list">{data.trialBalance.lines.map((line) => <article className="resource-row" key={String(line.account_id)}><strong>{String(line.account_code)} · {String(line.currency)}</strong><span>{t.netDebit}: {String(line.net_debit_minor)}</span></article>)}{!data.trialBalance.lines.length && <p>{t.noLedgerRows}</p>}</div><div className="resource-list">{Object.entries(data.trialBalance.totals_by_currency).map(([currency, total]) => <article className="resource-row" key={currency}><strong>{currency}</strong><span>Dr {String(total.debits_minor)} / Cr {String(total.credits_minor)}</span></article>)}</div></section>
     </div>
   </Page>;
 }
