@@ -12,6 +12,7 @@ const copy = {
     loading: "Loading live data…", refresh: "Refresh", denied: "This account cannot access this data. Ask an administrator to review its role permissions.",
     error: "Could not load this service. Confirm the API is running, then refresh.", stations: "Mobile stations", cities: "Service cities", merchants: "Merchants", drivers: "Drivers", vehicles: "Vehicles",
     receive: "Receive at station", sort: "Sort parcel", tracking: "Tracking number", version: "Current parcel version", lane: "Sort lane (optional)", submit: "Submit scan", busy: "Saving…", result: "Last result", done: "Scan saved", manifest: "Open dispatch manifest", destination: "Destination station ID", open: "Open manifest", source: "Your assigned station", noStation: "This user has no assigned station. Manifest creation needs a source station.",
+    manifestLookup: "Manifest receipt and variance review", manifestId: "Manifest ID", loadManifest: "Load manifest", manifestStatus: "Manifest status", expectedParcels: "Expected parcels", receivedParcels: "Received parcels", missingParcels: "Missing parcels", extraParcels: "Extra parcels", damagedParcels: "Damaged parcels", noVariance: "None recorded", receiptScan: "Receive a parcel", parcelVersion: "Current parcel version", condition: "Parcel condition", normalCondition: "Normal", damagedCondition: "Damaged", recordReceipt: "Record receipt", closeReceipt: "Close receipt and record missing parcels", receiptClosed: "Manifest receipt closed", manifestLoadError: "Could not load this manifest.",
     offlineSync: "Offline scan sync", online: "Online", offline: "Offline", pendingScans: "Pending scans", failedScans: "Needs review", syncNow: "Sync scans", syncing: "Syncing…", lastSync: "Last successful sync", neverSynced: "Not synced yet", queuedNotice: "Scan saved on this device. It will upload when the connection returns.", scanNeedsReview: "This scan needs review. Check the parcel’s current status before recording another scan.", removeScan: "Discard", offlineStorageUnavailable: "This device could not save the scan offline. Nothing was queued.",
     shipment: "Register a shipment", sender: "Sender customer ID", recipient: "Recipient customer ID", origin: "Origin station ID", destinationStation: "Destination station ID", merchantId: "Merchant ID", create: "Register parcel", created: "Parcel registered", parcelId: "Parcel ID", trackingId: "Tracking number",
     lookup: "Parcel lookup", parcelUuid: "Parcel ID", search: "Find parcel", status: "Status",
@@ -27,6 +28,7 @@ const copy = {
     operations: "مساحة العمليات", warehouse: "مساحة المستودع", merchant: "مساحة التاجر", customer: "مساحة العميل", finance: "المساحة المالية", support: "مساحة الدعم",
     loading: "جارٍ تحميل البيانات…", refresh: "تحديث", denied: "لا يملك هذا الحساب صلاحية الوصول إلى هذه البيانات. اطلب من المسؤول مراجعة صلاحيات الدور.", error: "تعذر تحميل الخدمة. تحقق من تشغيل API ثم حدّث الصفحة.", stations: "المحطات المتنقلة", cities: "مدن الخدمة", merchants: "التجار", drivers: "السائقون", vehicles: "المركبات",
     receive: "استلام في المحطة", sort: "فرز الطرد", tracking: "رقم التتبع", version: "إصدار الطرد الحالي", lane: "مسار الفرز (اختياري)", submit: "إرسال المسح", busy: "جارٍ الحفظ…", result: "آخر نتيجة", done: "تم حفظ المسح", manifest: "إنشاء بيان إرسال", destination: "معرّف محطة الوجهة", open: "إنشاء البيان", source: "محطتك المسندة", noStation: "لا توجد محطة مسندة لهذا المستخدم. يتطلب إنشاء البيان محطة مصدر.",
+    manifestLookup: "استلام البيان ومراجعة الفروقات", manifestId: "معرّف البيان", loadManifest: "تحميل البيان", manifestStatus: "حالة البيان", expectedParcels: "الطرود المتوقعة", receivedParcels: "الطرود المستلمة", missingParcels: "الطرود المفقودة", extraParcels: "الطرود الإضافية", damagedParcels: "الطرود التالفة", noVariance: "لا توجد سجلات", receiptScan: "استلام طرد", parcelVersion: "إصدار الطرد الحالي", condition: "حالة الطرد", normalCondition: "سليم", damagedCondition: "تالف", recordReceipt: "تسجيل الاستلام", closeReceipt: "إغلاق الاستلام وتسجيل الطرود المفقودة", receiptClosed: "تم إغلاق استلام البيان", manifestLoadError: "تعذر تحميل البيان.",
     offlineSync: "مزامنة المسوحات دون اتصال", online: "متصل", offline: "غير متصل", pendingScans: "مسوحات معلقة", failedScans: "تحتاج إلى مراجعة", syncNow: "مزامنة المسوحات", syncing: "جارٍ التزامن…", lastSync: "آخر مزامنة ناجحة", neverSynced: "لم تتم المزامنة بعد", queuedNotice: "حُفظ المسح على هذا الجهاز. سيرتفع عند عودة الاتصال.", scanNeedsReview: "يحتاج هذا المسح إلى مراجعة. تحقق من حالة الطرد الحالية قبل تسجيل مسح آخر.", removeScan: "حذف", offlineStorageUnavailable: "تعذر حفظ المسح دون اتصال على هذا الجهاز. لم تتم إضافته إلى قائمة الانتظار.",
     shipment: "تسجيل شحنة", sender: "معرّف العميل المرسل", recipient: "معرّف العميل المستلم", origin: "معرّف محطة الإرسال", destinationStation: "معرّف محطة الوجهة", merchantId: "معرّف التاجر", create: "تسجيل الطرد", created: "تم تسجيل الطرد", parcelId: "معرّف الطرد", trackingId: "رقم التتبع",
     lookup: "البحث عن طرد", parcelUuid: "معرّف الطرد", search: "بحث", status: "الحالة",
@@ -144,6 +146,8 @@ function Warehouse({ token, identity, language }: { token: string; identity: Ide
   const t = copy[language];
   const [result, setResult] = useState("");
   const [busy, setBusy] = useState(false);
+  const [manifestSummary, setManifestSummary] = useState<Resource | null>(null);
+  const [manifestId, setManifestId] = useState("");
   const [online, setOnline] = useState(() => navigator.onLine);
   const [syncing, setSyncing] = useState(false);
   const [queue, setQueue] = useState<OutboxAction[]>([]);
@@ -258,7 +262,45 @@ function Warehouse({ token, identity, language }: { token: string; identity: Ide
     event.preventDefault(); const formElement = event.currentTarget; const form = new FormData(formElement); setBusy(true); setResult("");
     try {
       const data = await apiRequest<Resource>("/warehouse/manifests", token, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ source_station_id: identity.station_id, destination_station_id: String(form.get("destination_station_id")) }) });
-      setResult(`${t.done}: ${String(data.code ?? data.id)}`); formElement.reset();
+      const id = String(data.id);
+      setManifestId(id);
+      setManifestSummary({ ...data, expected_tracking_numbers: [], received_tracking_numbers: [], missing_tracking_numbers: [], extra_tracking_numbers: [], damaged_tracking_numbers: [] });
+      setResult(`${t.done}: ${String(data.code ?? id)} · ${id}`); formElement.reset();
+    } catch (error) { setResult(error instanceof Error && error.message === "permission_denied" ? t.denied : error instanceof Error ? error.message : t.error); }
+    finally { setBusy(false); }
+  }
+  async function loadManifest(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); const form = new FormData(event.currentTarget); const id = String(form.get("manifest_id") ?? "").trim();
+    setBusy(true); setResult("");
+    try {
+      const summary = await apiRequest<Resource>(`/warehouse/manifests/${encodeURIComponent(id)}`, token);
+      setManifestId(id); setManifestSummary(summary);
+    } catch (error) { setManifestSummary(null); setResult(error instanceof Error && error.message === "permission_denied" ? t.denied : `${t.manifestLoadError} ${error instanceof Error ? error.message : ""}`); }
+    finally { setBusy(false); }
+  }
+  async function receiveManifestParcel(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); if (!manifestSummary) return;
+    const formElement = event.currentTarget; const form = new FormData(formElement); setBusy(true); setResult("");
+    try {
+      await apiRequest<Resource>(`/warehouse/manifests/${encodeURIComponent(manifestId)}/receipts`, token, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ tracking_number: form.get("tracking_number"), client_event_id: crypto.randomUUID(), expected_manifest_version: Number(manifestSummary.version), expected_parcel_version: Number(form.get("expected_parcel_version")), condition: form.get("condition") }),
+      });
+      const summary = await apiRequest<Resource>(`/warehouse/manifests/${encodeURIComponent(manifestId)}`, token);
+      setManifestSummary(summary); setResult(t.done); formElement.reset();
+    } catch (error) { setResult(error instanceof Error && error.message === "permission_denied" ? t.denied : error instanceof Error ? error.message : t.error); }
+    finally { setBusy(false); }
+  }
+  async function closeManifestReceipt() {
+    if (!manifestSummary) return;
+    setBusy(true); setResult("");
+    try {
+      await apiRequest<Resource>(`/warehouse/manifests/${encodeURIComponent(manifestId)}/close-receipt`, token, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ expected_version: Number(manifestSummary.version) }),
+      });
+      const summary = await apiRequest<Resource>(`/warehouse/manifests/${encodeURIComponent(manifestId)}`, token);
+      setManifestSummary(summary); setResult(t.receiptClosed);
     } catch (error) { setResult(error instanceof Error && error.message === "permission_denied" ? t.denied : error instanceof Error ? error.message : t.error); }
     finally { setBusy(false); }
   }
@@ -276,6 +318,31 @@ function Warehouse({ token, identity, language }: { token: string; identity: Ide
       <section className="info-card workflow-card"><h2>{t.sort}</h2><form className="action-form" onSubmit={(e) => void scan(e, "/warehouse/sort-scans")}><Field label={t.tracking} name="tracking_number" required /><Field label={t.version} name="expected_version" type="number" min="1" defaultValue="1" required /><Field label={t.lane} name="lane" /><button className="primary-button" disabled={busy}>{busy ? t.busy : t.submit}</button></form></section>
       <section className="info-card workflow-card"><h2>{t.manifest}</h2><form className="action-form" onSubmit={(e) => void createManifest(e)}><Field label={t.source} name="source_station_id" value={identity.station_id ?? ""} readOnly /><Field label={t.destination} name="destination_station_id" required /><button className="primary-button" disabled={busy || !identity.station_id}>{busy ? t.busy : t.open}</button></form></section>
     </div>
+    <section className="info-card workflow-card">
+      <h2>{t.manifestLookup}</h2>
+      <form className="action-form" onSubmit={(event) => void loadManifest(event)}>
+        <Field label={t.manifestId} name="manifest_id" value={manifestId} onChange={(value) => setManifestId(value)} required />
+        <button className="secondary-button" disabled={busy || !manifestId.trim()}>{busy ? t.busy : t.loadManifest}</button>
+      </form>
+      {manifestSummary && <div className="manifest-summary">
+        <p><strong>{String(manifestSummary.code ?? manifestId)}</strong> · {t.manifestStatus}: {String(manifestSummary.status)} · {t.version}: {String(manifestSummary.version)}</p>
+        <p>{t.expectedParcels}: {displayTrackingNumbers(manifestSummary.expected_tracking_numbers, t.noVariance)}</p>
+        <p>{t.receivedParcels}: {displayTrackingNumbers(manifestSummary.received_tracking_numbers, t.noVariance)}</p>
+        <p>{t.missingParcels}: {displayTrackingNumbers(manifestSummary.missing_tracking_numbers, t.noVariance)}</p>
+        <p>{t.extraParcels}: {displayTrackingNumbers(manifestSummary.extra_tracking_numbers, t.noVariance)}</p>
+        <p>{t.damagedParcels}: {displayTrackingNumbers(manifestSummary.damaged_tracking_numbers, t.noVariance)}</p>
+        {manifestSummary.status === "dispatched" && <>
+          <form className="action-form" onSubmit={(event) => void receiveManifestParcel(event)}>
+            <h3>{t.receiptScan}</h3>
+            <Field label={t.tracking} name="tracking_number" required />
+            <Field label={t.parcelVersion} name="expected_parcel_version" type="number" min="1" defaultValue="1" required />
+            <label className="workspace-field"><span>{t.condition}</span><select name="condition" defaultValue="normal"><option value="normal">{t.normalCondition}</option><option value="damaged">{t.damagedCondition}</option></select></label>
+            <button className="primary-button" disabled={busy}>{busy ? t.busy : t.recordReceipt}</button>
+          </form>
+          <button className="secondary-button" onClick={() => void closeManifestReceipt()} disabled={busy}>{t.closeReceipt}</button>
+        </>}
+      </div>}
+    </section>
     {result && <div className="notice-card action-result" role="status"><strong>{t.result}</strong><span>{result}</span></div>}
   </Page>;
 }
@@ -475,6 +542,10 @@ function FinanceWorkspace({ token, language }: { token: string; language: Langua
   </Page>;
 }
 
-function Field(props: { label: string; name: string; required?: boolean; type?: string; min?: string; minLength?: number; autoComplete?: string; defaultValue?: string; value?: string; readOnly?: boolean }) {
-  return <label className="workspace-field"><span>{props.label}</span><input name={props.name} type={props.type ?? "text"} min={props.min} minLength={props.minLength} required={props.required} defaultValue={props.defaultValue} value={props.value} readOnly={props.readOnly} autoComplete={props.autoComplete ?? "off"} /></label>;
+function Field(props: { label: string; name: string; required?: boolean; type?: string; min?: string; minLength?: number; autoComplete?: string; defaultValue?: string; value?: string; readOnly?: boolean; onChange?: (value: string) => void }) {
+  return <label className="workspace-field"><span>{props.label}</span><input name={props.name} type={props.type ?? "text"} min={props.min} minLength={props.minLength} required={props.required} defaultValue={props.defaultValue} value={props.value} readOnly={props.readOnly} onChange={props.onChange ? (event) => props.onChange?.(event.target.value) : undefined} autoComplete={props.autoComplete ?? "off"} /></label>;
+}
+
+function displayTrackingNumbers(value: unknown, emptyLabel: string): string {
+  return Array.isArray(value) && value.length ? value.map(String).join(", ") : emptyLabel;
 }
