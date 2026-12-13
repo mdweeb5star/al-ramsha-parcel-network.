@@ -177,6 +177,31 @@ export async function apiRequest<T>(path: string, token: string, init?: RequestI
   return (await response.json()) as T;
 }
 
+export async function downloadCsv(path: string, token: string, filename: string): Promise<void> {
+  const response = await fetch(`${apiBase}${path}`, {
+    headers: { Accept: "text/csv", Authorization: `Bearer ${token}` },
+  });
+  if (!response.ok) {
+    let detail = `http_${response.status}`;
+    try {
+      const body = (await response.json()) as { detail?: string };
+      if (body.detail) detail = body.detail;
+    } catch {
+      // Keep the status-based message when the server returns no JSON body.
+    }
+    throw new ApiError(response.status, detail);
+  }
+  const url = URL.createObjectURL(await response.blob());
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  link.hidden = true;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+}
+
 export async function publicApiRequest<T>(path: string): Promise<T> {
   const response = await fetch(`${apiBase}${path}`, { headers: { Accept: "application/json" } });
   if (!response.ok) {

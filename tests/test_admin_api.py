@@ -213,6 +213,41 @@ def test_admin_permissions_are_separate_and_self_lockout_is_blocked(client, db_s
     assert role.json()["detail"] == "platform_admin_management_permissions_required"
 
 
+def test_admin_csv_exports_are_utf8_safe_formula_neutral_and_permission_gated(client, db_session):
+    admin = _user(
+        db_session,
+        "csv-admin@example.test",
+        "platform_admin",
+        ["user.read", "role.read", "role.manage"],
+    )
+    formula_user = _user(db_session, "csv-user@example.test", "station_staff", [])
+    formula_user.full_name = "=HYPERLINK(\"https://bad.example\")"
+    db_session.commit()
+    headers = _headers(client, admin.email)
+
+    users = client.get("/api/v1/admin/users/export.csv", headers=headers)
+    assert users.status_code == 200
+    assert users.headers["content-type"].startswith("text/csv")
+    assert "attachment; filename=\"al-ramsha-users.csv\"" in users.headers["content-disposition"]
+    assert users.headers["cache-control"] == "no-store"
+    assert users.content.startswith(b"\xef\xbb\xbf")
+    assert "'=HYPERLINK(" in users.text
+    assert "password_hash" not in users.text
+
+    audit = client.get("/api/v1/admin/audit-events/export.csv?limit=1", headers=headers)
+    assert audit.status_code == 200
+    assert "al-ramsha-admin-audit.csv" in audit.headers["content-disposition"]
+    assert "event_id,created_at,actor_id,target_user_id,action,details_json" in audit.text
+
+    no_permission = _user(db_session, "csv-denied@example.test", "station_staff", [])
+    assert client.get(
+        "/api/v1/admin/users/export.csv", headers=_headers(client, no_permission.email)
+    ).status_code == 403
+    assert client.get(
+        "/api/v1/admin/audit-events/export.csv?limit=2001", headers=headers
+    ).status_code == 422
+
+
 def test_admin_cannot_use_internal_user_route_for_tenant_accounts(client, db_session):
     admin = _user(
         db_session,

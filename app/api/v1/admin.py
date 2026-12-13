@@ -1,7 +1,11 @@
+import csv
+import io
+import json
 from datetime import UTC, datetime
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi.responses import Response
 from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
@@ -97,6 +101,61 @@ def list_users(
         .limit(limit)
     )
     return [_read_user(user) for user in users]
+
+
+def _csv_cell(value: object) -> str:
+    text = "" if value is None else str(value)
+    if text.lstrip(" \t\r\n").startswith(("=", "+", "-", "@")):
+        return "'" + text
+    return text
+
+
+def _csv_response(filename: str, headers: list[str], rows: list[list[object]]) -> Response:
+    buffer = io.StringIO(newline="")
+    writer = csv.writer(buffer, lineterminator="\r\n")
+    writer.writerow(headers)
+    writer.writerows([_csv_cell(value) for value in row] for row in rows)
+    return Response(
+        content="\ufeff" + buffer.getvalue(),
+        media_type="text/csv; charset=utf-8",
+        headers={
+            "Content-Disposition": f'attachment; filename="{filename}"',
+            "Cache-Control": "no-store",
+        },
+    )
+
+
+@router.get("/users/export.csv", response_class=Response, summary="Export internal users as CSV")
+def export_users_csv(
+    limit: int = Query(default=2000, ge=1, le=2000),
+    offset: int = Query(default=0, ge=0),
+    db: Session = Depends(get_db),
+    _user: User = Depends(require_permission("user.read")),
+):
+    users = db.scalars(
+        select(User)
+        .options(selectinload(User.roles))
+        .order_by(User.created_at.desc(), User.id)
+        .offset(offset)
+        .limit(limit)
+    )
+    rows = [
+        [
+            user.id,
+            user.email,
+            user.full_name,
+            user.is_active,
+            user.station_id,
+            ",".join(sorted(role.key for role in user.roles)),
+            user.created_at.isoformat() if user.created_at else None,
+        ]
+        for user in users
+    ]
+    return _csv_response(
+        "al-ramsha-users.csv",
+        ["user_id", "email", "full_name", "is_active", "station_id", "roles", "created_at"],
+        rows,
+    )
 
 
 @router.post("/users", response_model=AdminUserRead, status_code=status.HTTP_201_CREATED)
@@ -321,4 +380,39 @@ def list_admin_audit_events(
             .offset(offset)
             .limit(limit)
         )
+    )
+
+
+@router.get(
+    "/audit-events/export.csv",
+    response_class=Response,
+    summary="Export administrative audit events as CSV",
+)
+def export_admin_audit_events_csv(
+    limit: int = Query(default=2000, ge=1, le=2000),
+    offset: int = Query(default=0, ge=0),
+    db: Session = Depends(get_db),
+    _user: User = Depends(require_permission("user.read")),
+):
+    events = db.scalars(
+        select(AdministrativeAuditEvent)
+        .order_by(AdministrativeAuditEvent.created_at.desc())
+        .offset(offset)
+        .limit(limit)
+    )
+    rows = [
+        [
+            event.id,
+            event.created_at.isoformat() if event.created_at else None,
+            event.actor_id,
+            event.target_user_id,
+            event.action,
+            json.dumps(event.details or {}, ensure_ascii=False, sort_keys=True),
+        ]
+        for event in events
+    ]
+    return _csv_response(
+        "al-ramsha-admin-audit.csv",
+        ["event_id", "created_at", "actor_id", "target_user_id", "action", "details_json"],
+        rows,
     )
