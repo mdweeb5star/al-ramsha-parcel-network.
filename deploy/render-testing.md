@@ -5,7 +5,7 @@ This is a disposable test environment only. Render free web services can sleep a
 ## Create the Render services
 
 1. In Render, choose **New → Blueprint** and connect the private GitHub repository `mdweeb5star/al-ramsha-parcel-network` on branch `main`.
-2. Select `render.yaml` as the Blueprint file and review the plan before applying it. It creates a free API service, free static client, and free PostgreSQL 16 database in Frankfurt. Do not upgrade any service to a paid plan for this test deployment.
+2. Select `render.yaml` as the Blueprint file and review the plan before applying it. It creates a free API service, free static client, and free PostgreSQL 16 database in Frankfurt. Do not upgrade any service to a paid plan for this test deployment. The API CORS list includes the static site and Capacitor Android's exact `https://localhost` origin.
 3. Wait for all three services to finish deploying. The API start command applies Alembic migrations and seeds Tripoli zones T01–T08 before starting FastAPI.
 4. Open the static site named `alramsha-mdweeb5star-test-web`. If Render reports that one of the service names or `onrender.com` hostnames is already taken, change the unique suffix in `render.yaml` and update both `CORS_ALLOWED_ORIGINS` and `VITE_API_BASE_URL` to match, then push the change and sync the Blueprint.
 5. Open the static site's `onrender.com` URL. The first API request may wait while the free API service wakes.

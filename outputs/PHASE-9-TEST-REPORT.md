@@ -7,7 +7,7 @@
 
 Commit `f974404` passed hosted CI run `49238504549` across backend/PostgreSQL migrations, unified client, and both Android builds. Local checks passed 64 backend tests, 16 client tests, and Ruff. The support escalation worker flags overdue standard tickets through a five-minute systemd timer template; no production host has installed it and it does not send email/SMS alerts.
 
-The Android debug target was then corrected to build against the Render test API instead of `api.example.invalid`. Local client tests passed (16), Capacitor synchronization and a forced Gradle `:app:assembleDebug --rerun-tasks` passed, and APK inspection confirmed the packaged JavaScript contains `https://alramsha-mdweeb5star-test-api.onrender.com/api/v1`. No Android device was attached to ADB, so installation and sign-in on the user's phone remain unverified. This correction is awaiting hosted CI.
+The Android debug target was corrected to build against the Render test API instead of `api.example.invalid`. CI run `49241743666` passed its bundle URL check and Android builds. The app still showed a connection error because Render's CORS list allowed only the browser site and omitted Capacitor's `https://localhost` origin. That exact origin is now added to the Render Blueprint and has a passing local CORS preflight regression test; the API redeployment and on-device sign-in are pending.
 
 ## Results
 

@@ -11,6 +11,7 @@ Updated: 2026-12-14
 - Added one idempotent warehouse-manifest variance escalation to the existing urgent manager support queue. The escalation includes missing, extra, and damaged tracking numbers, is linked to the manifest, and expressly makes no financial adjustment.
 - Added a PostgreSQL row-locked support escalation worker, CLI command, and five-minute systemd timer template. It flags overdue standard tickets without requiring someone to open the support workspace; external email/SMS delivery is not configured.
 - Fixed the Android debug build to bundle the Render test API base URL instead of the placeholder host. The regenerated APK contains the expected URL; install it to verify sign-in on the user's phone.
+- Fixed the Render API CORS configuration to allow the Capacitor WebView's exact `https://localhost` origin. The previous API list allowed only the browser site, which blocked Android requests. Local CORS regression tests pass; hosted deployment verification is pending.
 - Updated the production backup retention to 30 daily snapshots and added a daily Africa/Tripoli systemd timer template. The Hetzner runbook states the approved RPO (24 hours), RTO (8 hours), and restore verification requirement.
 
 ## Verification run locally

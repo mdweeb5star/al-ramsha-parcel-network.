@@ -22,7 +22,7 @@ services:
       - key: DOCS_ENABLED
         value: "false"
       - key: CORS_ALLOWED_ORIGINS
-        value: https://alramsha-mdweeb5star-test-web.onrender.com
+        value: https://alramsha-mdweeb5star-test-web.onrender.com,https://localhost
       - key: MEDIA_STORAGE_DIR
         value: /tmp/alramsha/private-media
       - key: MEDIA_MAX_BYTES

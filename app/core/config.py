@@ -18,7 +18,7 @@ class Settings(BaseSettings):
     jwt_algorithm: str = "HS256"
     access_token_minutes: int = 20
     docs_enabled: bool = True
-    cors_allowed_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
+    cors_allowed_origins: str = "http://localhost:5173,http://127.0.0.1:5173,https://localhost"
     media_storage_dir: str = "data/private-media"
     media_max_bytes: int = 10 * 1024 * 1024
     support_owner_email: str | None = None
