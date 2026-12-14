@@ -9,6 +9,7 @@
     "test": "vitest run",
     "preview": "vite preview",
     "android:sync": "tsc --noEmit && vite build && cap sync android",
+    "android:sync:test": "tsc --noEmit && vite build --mode android-test && cap sync android",
     "android:open": "cap open android"
   },
   "dependencies": {

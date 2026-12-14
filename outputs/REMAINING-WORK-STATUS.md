@@ -10,6 +10,7 @@ Updated: 2026-12-14
 - Granted `finance.reverse` to the `finance_manager` role by migration. Existing reversal logic enforces exact full-journal reversal, independent checker approval, and separate posting permission. No automatic refund eligibility or partial refund was added.
 - Added one idempotent warehouse-manifest variance escalation to the existing urgent manager support queue. The escalation includes missing, extra, and damaged tracking numbers, is linked to the manifest, and expressly makes no financial adjustment.
 - Added a PostgreSQL row-locked support escalation worker, CLI command, and five-minute systemd timer template. It flags overdue standard tickets without requiring someone to open the support workspace; external email/SMS delivery is not configured.
+- Fixed the Android debug build to bundle the Render test API base URL instead of the placeholder host. The regenerated APK contains the expected URL; install it to verify sign-in on the user's phone.
 - Updated the production backup retention to 30 daily snapshots and added a daily Africa/Tripoli systemd timer template. The Hetzner runbook states the approved RPO (24 hours), RTO (8 hours), and restore verification requirement.
 
 ## Verification run locally
@@ -19,6 +20,7 @@ Updated: 2026-12-14
 - Alembic reports one head: `0025_manifest_variance_escalation`.
 - Git diff whitespace check passed.
 - Unified Android now includes a Capacitor bridge to Google ML Kit Code Scanner, with camera scan actions for parcel station scans, recipient pickup QR, and delivery proof QR. Manual entry remains available. Android asset sync and `:app:assembleDebug` succeeded; APK: `client/unified/android/app/build/outputs/apk/debug/app-debug.apk`.
+- After the API URL correction, a forced Gradle rebuild succeeded and the generated APK was inspected to confirm the correct endpoint is packaged. `adb devices -l` found no connected phone, so physical installation/sign-in is still unverified.
 - An emulator boot was attempted, but it did not become available within 120 seconds. No physical phone was connected, so camera operation, permissions on a real handset, and end-to-end QR capture still require device verification.
 
 CI runs the complete Alembic chain and tests against PostgreSQL 16. The additive migrations must pass that CI job before they are applied to the Render test database.

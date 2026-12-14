@@ -97,9 +97,10 @@ jobs:
         run: npm test
       - name: Build unified application bundle
         working-directory: client/unified
-        env:
-          VITE_API_BASE_URL: https://api.example.invalid/api/v1
-        run: npm run build && npm exec -- cap sync android
+        run: npm run android:sync:test
+      - name: Verify Android bundle targets the test API
+        working-directory: client/unified
+        run: grep -R --fixed-strings --include='*.js' 'https://alramsha-mdweeb5star-test-api.onrender.com/api/v1' android/app/src/main/assets/public/assets
       - uses: actions/setup-java@v5
         with:
           distribution: temurin

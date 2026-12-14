@@ -7,6 +7,8 @@
 
 Commit `f974404` passed hosted CI run `49238504549` across backend/PostgreSQL migrations, unified client, and both Android builds. Local checks passed 64 backend tests, 16 client tests, and Ruff. The support escalation worker flags overdue standard tickets through a five-minute systemd timer template; no production host has installed it and it does not send email/SMS alerts.
 
+The Android debug target was then corrected to build against the Render test API instead of `api.example.invalid`. Local client tests passed (16), Capacitor synchronization and a forced Gradle `:app:assembleDebug --rerun-tasks` passed, and APK inspection confirmed the packaged JavaScript contains `https://alramsha-mdweeb5star-test-api.onrender.com/api/v1`. No Android device was attached to ADB, so installation and sign-in on the user's phone remain unverified. This correction is awaiting hosted CI.
+
 ## Results
 
 ### Latest incremental validation — 2026-12-13
