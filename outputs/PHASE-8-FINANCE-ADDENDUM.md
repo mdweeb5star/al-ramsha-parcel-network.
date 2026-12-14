@@ -1,7 +1,7 @@
 # Phase 8 Finance Implementation Addendum
 
 **Status:** Configurable backend workflows; not production-ready accounting.  
-**Database:** `0016_journal_reversals`  
+**Current repository migration head:** `0025_manifest_variance_escalation`
 **Currency rule:** Amounts are caller-entered integer minor units. LYD fee APIs show dinars; this project represents LYD as 1,000 subunits per dinar.
 
 ## Home-delivery fee
@@ -35,7 +35,7 @@ Amounts and accounts are explicit per voucher. This feature does not calculate p
 - A different user with `finance.reverse` approves through `POST /api/v1/finance/reversals/{id}/approve`.
 - A user with `finance.post` posts through `POST /api/v1/finance/reversals/{id}/post`, supplying a reference. The service creates a new balanced journal with the original lines reversed; it never edits or deletes the source.
 - Replays with the same reference are safe. Reversal-of-reversal and partial amounts are rejected/not supported.
-- This is an auditable ledger correction primitive. It does not decide refund eligibility, execute a payment-provider refund, or prove money was returned to a customer.
+- The owner-approved refund rule is exact full reversal only with manager approval; there is no automatic eligibility decision and no partial reversal. This is an auditable ledger correction primitive, not a payment-provider refund, and it does not prove money was returned to a customer.
 
 ## Configured local finance setup
 
@@ -47,8 +47,8 @@ Amounts and accounts are explicit per voucher. This feature does not calculate p
 ## Remaining decisions and safeguards
 
 - Starter, Growth, and Business plans are now configured from the owner-provided table (200 LYD/50 parcels; 300 LYD/110; 600 LYD/250) and independently approved in the local development database, effective 2026-12-07. Enterprise remains negotiated and is not activated. Merchant `TEST-77` has a `MERCHANT_SUBSCRIPTION_RECEIVABLE` account and an issued February 2027 Starter invoice for 200.000 LYD; the invoice remains unpaid. Overage rules remain unconfigured.
-- Refund eligibility, partial refunds, evidence requirements, and refund payment-channel policies remain unspecified. Exact full journal reversals are supported, but a reversal is not proof that money was returned to a customer.
-- COD, handover, and settlement variance outcomes and the party responsible for each difference are not specified. They remain unresolved rather than being silently written off.
+- The owner approved exact full-journal reversals with manager approval only; no automatic eligibility or partial refund is supported. A reversal is not a payment-provider refund and does not prove money was returned to a customer.
+- For missing, extra, or damaged parcels, the owner approved recording and escalation only, with no financial adjustment. COD, cash-handover, and settlement monetary variance outcomes and responsibility assignment are still unspecified and must not be silently written off.
 - Expense categories, required evidence, driver compensation rules, settlement calendar, financial report formats, taxes, and payment-provider reconciliation still need owner approval.
 - Review account mappings and verify balances against an accountant-approved opening ledger before using live financial data.
 

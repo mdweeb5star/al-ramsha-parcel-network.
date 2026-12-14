@@ -45,7 +45,7 @@ def _authorize(user: User, kind: str) -> None:
 
 def create_station_session(
     db: Session, user: User, payload: StationSessionCreate
-) -> StationSession:
+) -> tuple[StationSession, bool]:
     schedule = db.get(StationSchedule, payload.schedule_id)
     if schedule is None or not schedule.is_active:
         raise HTTPException(status_code=404, detail="active_station_schedule_not_found")
@@ -85,9 +85,20 @@ def create_station_session(
         db.commit()
     except IntegrityError:
         db.rollback()
-        raise HTTPException(status_code=409, detail="station_session_already_exists") from None
+        existing = db.scalar(
+            select(StationSession).where(
+                StationSession.schedule_id == schedule.id,
+                StationSession.service_date == payload.service_date,
+                StationSession.kind == kind,
+            )
+        )
+        if existing is None:
+            raise HTTPException(status_code=409, detail="station_session_already_exists") from None
+        if existing.status != "open":
+            raise HTTPException(status_code=409, detail="station_session_already_closed") from None
+        return existing, False
     db.refresh(session)
-    return session
+    return session, True
 
 
 def scan_station_session(db: Session, user: User, session_id: UUID, payload: ScanPayload) -> dict:

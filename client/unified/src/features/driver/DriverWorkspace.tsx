@@ -83,12 +83,12 @@ const text = {
     trackingNumber: "Tracking number",
     noScheduleForDate: "No active station schedule matches this date. Choose another service date.",
     unfinishedRunBlocksShiftEnd: "Complete the active delivery run before ending the shift.",
-    stationSession: "Mobile-station session", noSession: "No active station session is saved on this device.", openSession: "Open session", closeSession: "Close session",
+    stationSession: "Mobile-station session", noSession: "No active session is saved on this device. Select a service and date, then tap Open session to start or resume it.", openSession: "Open session", closeSession: "Close session",
     serviceType: "Station service", serviceDate: "Service date", collection: "Collection", distribution: "Distribution", sessionCode: "Session", sessionOpen: "Open",
     scanParcel: "Scan parcel", scanPickup: "Record recipient QR pickup", pickupQr: "Recipient pickup QR", scanWithCamera: "Scan with phone camera", cameraScanning: "Opening camera scanner…", cameraScanFailed: "Camera scan failed. Enter the code manually and try again.", scanSaved: "Station scan recorded", pickupSaved: "Recipient pickup recorded",
     cacheEligible: "Prepare parcels for offline scans", cacheBusy: "Preparing…", cacheReady: "Cached eligible parcels", cacheLimit: "Only parcels cached before going offline can be queued. Status and session validity are rechecked by the server when synced.", cachedCount: "cached", offlineQueuedScan: "Station scan queued on this device.", offlineParcelNotCached: "This parcel was not prepared for offline use. Connect and prepare eligible parcels first.", duplicateQueuedScan: "This parcel already has a pending or reviewed scan for this session.", offlinePickupBlocked: "Recipient QR pickup requires an online connection.", pendingSessionScans: "Queued station scans", syncSessionScans: "Sync station scans", reviewedSessionScan: "This scan needs review against the current parcel and session state.", discardSessionScan: "Remove reviewed scan",
     trackingRequired: "Enter or scan the parcel tracking number.", sessionNeedsShift: "Start a driver shift before opening a station session.", sessionClosed: "This station session is closed.",
-    shiftActionError: "Could not update the driver shift.", sessionActionError: "Could not update the station session.", parcelScanError: "Could not record the parcel scan.", shiftEndingBlocked: "Close the active station session before ending the shift.",
+    shiftActionError: "Could not update the driver shift.", sessionActionError: "Could not update the station session.", sessionAlreadyClosed: "This service session is already closed for the selected date. Choose another scheduled service date.", parcelScanError: "Could not record the parcel scan.", shiftEndingBlocked: "Close the active station session before ending the shift.",
     intake: "Register parcel", intakeHelp: "Create a parcel from this station. No merchant, COD, or delivery fee is added here.", destination: "Destination station", senderName: "Sender name", senderPhone: "Sender phone", senderAddress: "Sender address", recipientName: "Recipient name", recipientPhone: "Recipient phone", recipientAddress: "Recipient address", itemDescription: "Item description", itemQuantity: "Quantity", handlingNotes: "Handling notes", optionalTracking: "Tracking number (optional)", createLabel: "Register and create label", parcelCreated: "Parcel registered", labelCode: "Label barcode", printLabel: "Print label", intakeError: "Could not register this parcel.", intakeNeedsShift: "Start your driver shift before registering a parcel.", noIntakeStations: "No active destination stations are available.",
   },
   ar: {
@@ -111,12 +111,12 @@ const text = {
     trackingNumber: "رقم التتبع",
     noScheduleForDate: "لا يوجد جدول محطة نشط يطابق هذا التاريخ. اختر تاريخ خدمة آخر.",
     unfinishedRunBlocksShiftEnd: "أكمل جولة التوصيل النشطة قبل إنهاء الوردية.",
-    stationSession: "جلسة المحطة المتنقلة", noSession: "لا توجد جلسة محطة نشطة محفوظة على هذا الجهاز.", openSession: "فتح جلسة", closeSession: "إغلاق الجلسة",
+    stationSession: "جلسة المحطة المتنقلة", noSession: "لا توجد جلسة نشطة محفوظة على هذا الجهاز. اختر الخدمة والتاريخ، ثم اضغط فتح جلسة لبدئها أو استئنافها.", openSession: "فتح جلسة", closeSession: "إغلاق الجلسة",
     serviceType: "خدمة المحطة", serviceDate: "تاريخ الخدمة", collection: "استلام", distribution: "توزيع", sessionCode: "الجلسة", sessionOpen: "مفتوحة",
     scanParcel: "مسح الطرد", scanPickup: "تسجيل رمز استلام المستلم", pickupQr: "رمز QR لاستلام المستلم", scanWithCamera: "المسح بكاميرا الهاتف", cameraScanning: "جارٍ فتح ماسح الكاميرا…", cameraScanFailed: "تعذر المسح بالكاميرا. أدخل الرمز يدوياً ثم أعد المحاولة.", scanSaved: "تم تسجيل مسح المحطة", pickupSaved: "تم تسجيل استلام المستلم",
     cacheEligible: "تهيئة الطرود للمسح دون اتصال", cacheBusy: "جارٍ التهيئة…", cacheReady: "تم حفظ الطرود المؤهلة", cacheLimit: "لا يمكن تسجيل طرد دون اتصال إلا بعد تهيئته مسبقاً. سيتحقق الخادم من الحالة والجلسة عند المزامنة.", cachedCount: "محفوظ", offlineQueuedScan: "حُفظ مسح المحطة على هذا الجهاز.", offlineParcelNotCached: "لم تتم تهيئة هذا الطرد للاستخدام دون اتصال. اتصل بالشبكة وهيّئ الطرود المؤهلة أولاً.", duplicateQueuedScan: "يوجد مسح معلق أو يحتاج للمراجعة لهذا الطرد في الجلسة.", offlinePickupBlocked: "يتطلب استلام رمز QR للمستلم اتصالاً مباشراً.", pendingSessionScans: "مسحات المحطة المحفوظة", syncSessionScans: "مزامنة مسحات المحطة", reviewedSessionScan: "تحتاج هذه المسحة إلى مراجعة حالة الطرد والجلسة الحالية.", discardSessionScan: "حذف المسحة التي تمت مراجعتها",
     trackingRequired: "أدخل أو امسح رقم تتبع الطرد.", sessionNeedsShift: "ابدأ وردية السائق قبل فتح جلسة المحطة.", sessionClosed: "جلسة المحطة مغلقة.",
-    shiftActionError: "تعذر تحديث وردية السائق.", sessionActionError: "تعذر تحديث جلسة المحطة.", parcelScanError: "تعذر تسجيل مسح الطرد.", shiftEndingBlocked: "أغلق جلسة المحطة النشطة قبل إنهاء الوردية.",
+    shiftActionError: "تعذر تحديث وردية السائق.", sessionActionError: "تعذر تحديث جلسة المحطة.", sessionAlreadyClosed: "جلسة هذه الخدمة مغلقة بالفعل في التاريخ المحدد. اختر تاريخ خدمة مجدولاً آخر.", parcelScanError: "تعذر تسجيل مسح الطرد.", shiftEndingBlocked: "أغلق جلسة المحطة النشطة قبل إنهاء الوردية.",
     intake: "تسجيل طرد", intakeHelp: "أنشئ طرداً من هذه المحطة. لن تتم إضافة تاجر أو تحصيل نقد عند الاستلام أو رسم توصيل هنا.", destination: "محطة الوجهة", senderName: "اسم المرسل", senderPhone: "هاتف المرسل", senderAddress: "عنوان المرسل", recipientName: "اسم المستلم", recipientPhone: "هاتف المستلم", recipientAddress: "عنوان المستلم", itemDescription: "وصف المحتوى", itemQuantity: "الكمية", handlingNotes: "ملاحظات التعامل", optionalTracking: "رقم التتبع (اختياري)", createLabel: "تسجيل وإنشاء ملصق", parcelCreated: "تم تسجيل الطرد", labelCode: "رمز الملصق", printLabel: "طباعة الملصق", intakeError: "تعذر تسجيل الطرد.", intakeNeedsShift: "ابدأ وردية السائق قبل تسجيل طرد.", noIntakeStations: "لا توجد محطات وجهة نشطة متاحة.",
   },
 } satisfies Record<Language, Record<string, string | string[]>>;
@@ -300,7 +300,8 @@ export function DriverWorkspace({ token, language }: { token: string; language: 
       setNotice(`${t.sessionOpen}: ${session.code}`);
       formElement.reset();
     } catch (error) {
-      setActionError(`${t.sessionActionError} ${error instanceof Error ? error.message : ""}`);
+      const detail = error instanceof Error ? error.message : "";
+      setActionError(`${t.sessionActionError} ${detail === "station_session_already_closed" ? t.sessionAlreadyClosed : detail}`);
     } finally { setBusyAction(false); }
   }
 

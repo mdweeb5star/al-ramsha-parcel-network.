@@ -10,8 +10,9 @@ Updated: 2026-12-14
 - Granted `finance.reverse` to the `finance_manager` role by migration. Existing reversal logic enforces exact full-journal reversal, independent checker approval, and separate posting permission. No automatic refund eligibility or partial refund was added.
 - Added one idempotent warehouse-manifest variance escalation to the existing urgent manager support queue. The escalation includes missing, extra, and damaged tracking numbers, is linked to the manifest, and expressly makes no financial adjustment.
 - Added a PostgreSQL row-locked support escalation worker, CLI command, and five-minute systemd timer template. It flags overdue standard tickets without requiring someone to open the support workspace; external email/SMS delivery is not configured.
-- Fixed the Android debug build to bundle the Render test API base URL instead of the placeholder host. The regenerated APK contains the expected URL; install it to verify sign-in on the user's phone.
-- Fixed the Render API CORS configuration to allow the Capacitor WebView's exact `https://localhost` origin. The previous API list allowed only the browser site, which blocked Android requests. Local CORS regression tests pass; hosted deployment verification is pending.
+- Fixed the Android debug build to bundle the Render test API base URL instead of the placeholder host. The regenerated APK contains the expected URL, and the owner has since reported successful Android sign-in.
+- Fixed the Render API CORS configuration to allow the Capacitor WebView's exact `https://localhost` origin. The API service was updated and deployed commit `85c39aa` on 2026-12-14; Render reported deployment success and its readiness check returned HTTP 200.
+- The owner reports that the Android phone camera successfully scanned a QR code. This verifies a basic physical-device scan path; role-specific scan flows and offline synchronization have not yet been field-accepted.
 - Updated the production backup retention to 30 daily snapshots and added a daily Africa/Tripoli systemd timer template. The Hetzner runbook states the approved RPO (24 hours), RTO (8 hours), and restore verification requirement.
 
 ## Verification run locally
@@ -32,9 +33,9 @@ CI runs the complete Alembic chain and tests against PostgreSQL 16. The additive
 
 - The owner chose monthly merchant subscriptions across T01–T08 instead of per-zone shipping amounts. Individual-customer self-service booking is not enabled; merchant shipments continue to use the active monthly plan and allowance.
 
-### Device/scanner verification
+### Remaining mobile device acceptance
 
-- A physical Android device with camera permission and a real QR label must be connected for scanner and offline synchronization acceptance checks. A virtual emulator does not verify camera hardware or physical scanner behavior.
+- Basic camera QR scanning has been owner-reported as successful on a physical Android phone. Full driver and warehouse workflow checks, offline queue/replay and conflict recovery, and signed-release testing remain. No emulator can substitute for those physical-device checks.
 
 ### Production hosting, monitoring, and backups
 

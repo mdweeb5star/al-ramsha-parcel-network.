@@ -1,6 +1,6 @@
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -32,10 +32,14 @@ router = APIRouter(prefix="/station-sessions", tags=["station operations"])
 @router.post("", response_model=StationSessionRead, status_code=status.HTTP_201_CREATED)
 def open_station_session(
     payload: StationSessionCreate,
+    response: Response,
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
-    return create_station_session(db, user, payload)
+    session, created = create_station_session(db, user, payload)
+    if not created:
+        response.status_code = status.HTTP_200_OK
+    return session
 
 
 @router.get("/{session_id}", response_model=StationSessionRead)
