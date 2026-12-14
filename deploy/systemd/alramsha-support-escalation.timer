@@ -1,0 +1,10 @@
+[Unit]
+Description=Check Al-Ramsha support escalation deadlines every five minutes
+
+[Timer]
+OnBootSec=2m
+OnUnitActiveSec=5m
+Unit=alramsha-support-escalation.service
+
+[Install]
+WantedBy=timers.target

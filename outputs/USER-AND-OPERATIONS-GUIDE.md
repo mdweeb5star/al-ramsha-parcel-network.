@@ -46,7 +46,7 @@ If the test service has been idle, its first request may take longer while the f
 ### Support
 
 - Customers and merchant users can open support requests scoped to their own account. Support managers triage, reply, and update status.
-- Current coverage is assumed daily, 09:00–19:00 Africa/Tripoli. Urgent cases are flagged for immediate escalation; standard cases are flagged after one coverage hour. Automated email/SMS alert delivery and a scheduled escalation worker are not configured, so a manager must monitor the queue.
+- Current coverage is assumed daily, 09:00–19:00 Africa/Tripoli. Urgent cases are flagged for immediate escalation; standard cases are flagged after one coverage hour. A five-minute systemd timer template can mark overdue standard tickets in the manager queue when installed on the production host. Email/SMS alert delivery is not configured, so the manager must monitor the queue.
 
 ### Finance
 

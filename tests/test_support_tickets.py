@@ -3,6 +3,7 @@ from uuid import UUID
 
 from app.core.security import hash_password
 from app.models import Permission, Role, SupportTicket, User
+from app.services.support_escalation import escalate_due_tickets
 
 
 def make_user(db, email, role_key, permissions):
@@ -150,3 +151,34 @@ def test_ticket_transition_and_unauthorized_management_are_rejected(client, db_s
         ).status_code
         == 409
     )
+
+
+def test_scheduled_escalation_is_idempotent_and_skips_resolved_tickets(db_session):
+    requester = make_user(
+        db_session, "escalation@example.test", "individual_customer", ["support.ticket.create"]
+    )
+    now = datetime.now(UTC)
+    overdue = SupportTicket(
+        requester_id=requester.id,
+        subject="Overdue request",
+        priority="standard",
+        status="open",
+        escalation_due_at=now - timedelta(minutes=1),
+    )
+    resolved = SupportTicket(
+        requester_id=requester.id,
+        subject="Resolved request",
+        priority="standard",
+        status="resolved",
+        escalation_due_at=now - timedelta(minutes=1),
+    )
+    db_session.add_all([overdue, resolved])
+    db_session.commit()
+
+    escalated_ids = escalate_due_tickets(db_session, now=now)
+    db_session.commit()
+
+    assert escalated_ids == [overdue.id]
+    assert overdue.escalated_at == now
+    assert resolved.escalated_at is None
+    assert escalate_due_tickets(db_session, now=now) == []

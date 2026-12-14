@@ -1,6 +1,6 @@
 # Remaining Work and Readiness Status
 
-Updated: 2026-12-13
+Updated: 2026-12-14
 
 ## Completed in this implementation pass
 
@@ -9,6 +9,7 @@ Updated: 2026-12-13
 - The customer workspace explains the merchant subscription policy and does not present a zone-priced quote. Individual customer self-service booking remains disabled because the supplied subscription plans are merchant subscriptions.
 - Granted `finance.reverse` to the `finance_manager` role by migration. Existing reversal logic enforces exact full-journal reversal, independent checker approval, and separate posting permission. No automatic refund eligibility or partial refund was added.
 - Added one idempotent warehouse-manifest variance escalation to the existing urgent manager support queue. The escalation includes missing, extra, and damaged tracking numbers, is linked to the manifest, and expressly makes no financial adjustment.
+- Added a PostgreSQL row-locked support escalation worker, CLI command, and five-minute systemd timer template. It flags overdue standard tickets without requiring someone to open the support workspace; external email/SMS delivery is not configured.
 - Updated the production backup retention to 30 daily snapshots and added a daily Africa/Tripoli systemd timer template. The Hetzner runbook states the approved RPO (24 hours), RTO (8 hours), and restore verification requirement.
 
 ## Verification run locally
@@ -38,6 +39,7 @@ CI runs the complete Alembic chain and tests against PostgreSQL 16. The additive
 - Production domain and monthly spending cap are not supplied. Do not create paid Hetzner resources until both are explicitly set.
 - Hetzner Object Storage bucket, dedicated S3 credentials, encrypted Restic repository password, and provider billing alerts remain unconfigured. The daily backup systemd files are templates only; no successful upload or isolated restore has been observed.
 - Production monitoring and delivery of alerts to the manager are not active. Configure an external/hosted monitor to check `/api/v1/health/ready` and the backup timer/snapshot freshness, with notifications to `mdweeb5star@gmail.com`.
+- The scheduled support worker is a template and has not been installed on a production host. It updates the manager queue only; email/SMS alerts remain an infrastructure integration.
 
 ## Operations policy recorded
 

@@ -17,6 +17,7 @@ from app.schemas.support import (
     SupportTicketRead,
     SupportTicketUpdate,
 )
+from app.services.support_escalation import escalate_due_tickets
 
 router = APIRouter(prefix="/support/tickets", tags=["customer support"])
 MANAGE = "support.ticket.manage"
@@ -72,20 +73,7 @@ def _authorize_ticket(db: Session, ticket_id: UUID, user: User) -> tuple[Support
 
 
 def _apply_due_escalation(db: Session, tickets: list[SupportTicket]) -> None:
-    now = datetime.now(UTC)
-    changed = False
-    for ticket in tickets:
-        due = ticket.escalation_due_at
-        if (
-            ticket.priority == "standard"
-            and ticket.status in {"open", "in_progress"}
-            and ticket.escalated_at is None
-            and due is not None
-            and (due.replace(tzinfo=UTC) if due.tzinfo is None else due.astimezone(UTC)) <= now
-        ):
-            ticket.escalated_at = now
-            changed = True
-    if changed:
+    if escalate_due_tickets(db, ticket_ids=[ticket.id for ticket in tickets]):
         db.commit()
 
 

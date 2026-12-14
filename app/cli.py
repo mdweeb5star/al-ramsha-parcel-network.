@@ -8,6 +8,7 @@ from sqlalchemy import func, select, text
 from app.core.security import hash_password
 from app.db.session import SessionLocal
 from app.models.identity import Permission, Role, Station, User
+from app.services.support_escalation import escalate_due_tickets
 
 ADMIN_PERMISSION_CATALOG = {
     "customer.create": "Create customer records",
@@ -145,6 +146,13 @@ def create_user(
     print(f"Created {role_key} user {normalized_email} (id: {user_id}).")
 
 
+def escalate_support_tickets() -> None:
+    with SessionLocal() as session, session.begin():
+        _require_postgresql(session)
+        escalated_ids = escalate_due_tickets(session)
+    print(f"Escalated {len(escalated_ids)} overdue support ticket(s).")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Local Al-Ramsha setup utilities")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -159,6 +167,9 @@ def main() -> None:
     user_parser.add_argument("--full-name", required=True)
     user_parser.add_argument("--role", required=True)
     user_parser.add_argument("--station-code")
+    commands.add_parser(
+        "escalate-support-tickets", help="Flag overdue support tickets for manager escalation"
+    )
     args = parser.parse_args()
 
     if args.command == "bootstrap-admin":
@@ -167,6 +178,8 @@ def main() -> None:
         create_station(args.code, args.name)
     elif args.command == "create-user":
         create_user(args.email, args.full_name, args.role, args.station_code)
+    elif args.command == "escalate-support-tickets":
+        escalate_support_tickets()
 
 
 if __name__ == "__main__":
