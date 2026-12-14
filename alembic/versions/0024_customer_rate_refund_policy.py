@@ -1,4 +1,4 @@
-"""manager approval for full refunds and active city/zone customer rates"""
+"""grant finance managers approval of exact full journal reversals"""
 
 import sqlalchemy as sa
 

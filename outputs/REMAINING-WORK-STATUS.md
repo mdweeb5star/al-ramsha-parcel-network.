@@ -4,9 +4,9 @@ Updated: 2026-12-13
 
 ## Completed in this implementation pass
 
-- Added a bilingual public list of active city/zone service areas and an authenticated individual-customer shipping quote endpoint: `GET /api/v1/public/service-zones` and `POST /api/v1/customers/me/shipping-quotes`.
-- Quotes require an active, maker/checker-approved `customer_shipping_rates` finance configuration with LYD amounts and a rate for the exact origin/destination city and zone. Quotes do not create parcels, invoices, charges, or ledger postings.
-- The customer workspace now lets customers request a route quote and clearly states that parcel booking/payment remains disabled until rates and the payment method are configured.
+- Added a bilingual public list of active city/zone service areas at `GET /api/v1/public/service-zones` and show the supplied Tripoli T01–T08 coverage in the customer workspace.
+- Merchant parcels use the merchant's active monthly subscription and reserve one parcel from that plan's allowance, regardless of destination zone. No separate per-zone shipping price is configured or posted.
+- The customer workspace explains the merchant subscription policy and does not present a zone-priced quote. Individual customer self-service booking remains disabled because the supplied subscription plans are merchant subscriptions.
 - Granted `finance.reverse` to the `finance_manager` role by migration. Existing reversal logic enforces exact full-journal reversal, independent checker approval, and separate posting permission. No automatic refund eligibility or partial refund was added.
 - Added one idempotent warehouse-manifest variance escalation to the existing urgent manager support queue. The escalation includes missing, extra, and damaged tracking numbers, is linked to the manifest, and expressly makes no financial adjustment.
 - Updated the production backup retention to 30 daily snapshots and added a daily Africa/Tripoli systemd timer template. The Hetzner runbook states the approved RPO (24 hours), RTO (8 hours), and restore verification requirement.
@@ -24,10 +24,9 @@ CI runs the complete Alembic chain and tests against PostgreSQL 16. The additive
 
 ## Still blocked on real-world inputs or access
 
-### Customer parcel booking
+### Individual customer parcel booking
 
-- Actual LYD city/zone rates have not been supplied. No prices are seeded or assumed.
-- Payment method and collection point have not been supplied. Therefore the system provides quotes only and does not create chargeable individual-customer bookings.
+- The owner chose monthly merchant subscriptions across T01–T08 instead of per-zone shipping amounts. Individual-customer self-service booking is not enabled; merchant shipments continue to use the active monthly plan and allowance.
 
 ### Device/scanner verification
 

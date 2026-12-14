@@ -7,6 +7,8 @@ from app.models import (
     ParcelEvent,
     Permission,
     Role,
+    ServiceCity,
+    ServiceZone,
     Station,
     SubscriptionPlan,
     User,
@@ -381,7 +383,12 @@ def test_merchant_parcel_label_and_tenant_isolation(client, db_session):
         Station(code="N-ORG", name="Origin"),
         Station(code="N-DST", name="Destination"),
     )
-    db_session.add_all([manager, seller, outsider, origin, destination])
+    city = ServiceCity(code="TRIPOLI-SUB", name_en="Tripoli", is_active=True)
+    db_session.add_all([manager, seller, outsider, origin, destination, city])
+    db_session.flush()
+    zone_t01 = ServiceZone(city_id=city.id, code="T01", name_en="Central Tripoli")
+    zone_t02 = ServiceZone(city_id=city.id, code="T02", name_en="Souq Al-Jumaa")
+    db_session.add_all([zone_t01, zone_t02])
     db_session.commit()
     manager_headers = {"Authorization": f"Bearer {_token(client, manager.email)}"}
     seller_headers = {"Authorization": f"Bearer {_token(client, seller.email)}"}
@@ -503,6 +510,7 @@ def test_merchant_parcel_label_and_tenant_isolation(client, db_session):
         json={
             "merchant_id": merchant["id"],
             "tracking_number": "=SUM(1,1)",
+            "destination_zone_id": str(zone_t01.id),
             "sender_id": sender["id"],
             "recipient_id": recipient["id"],
             "origin_station_id": str(origin.id),
@@ -519,6 +527,7 @@ def test_merchant_parcel_label_and_tenant_isolation(client, db_session):
         "recipient_id": recipient["id"],
         "origin_station_id": str(origin.id),
         "destination_station_id": str(destination.id),
+        "destination_zone_id": str(zone_t02.id),
     }
     mismatch = client.post(
         bulk_url,
@@ -537,6 +546,11 @@ def test_merchant_parcel_label_and_tenant_isolation(client, db_session):
     assert len(bulk.json()["parcels"]) == 2
     assert all(row["merchant_id"] == merchant["id"] for row in bulk.json()["parcels"])
     assert db_session.query(Parcel).count() == 3
+    assert {row["destination_zone_id"] for row in bulk.json()["parcels"]} == {str(zone_t02.id)}
+    summary_after_usage = client.get(summary_url, headers=seller_headers)
+    assert summary_after_usage.status_code == 200
+    assert summary_after_usage.json()["current_month_usage"] == 3
+    assert summary_after_usage.json()["invoices"] == []
     merchant_parcels_url = f"/api/v1/merchants/{merchant['id']}/parcels"
     parcel_page = client.get(merchant_parcels_url, headers=seller_headers)
     assert parcel_page.status_code == 200, parcel_page.text
