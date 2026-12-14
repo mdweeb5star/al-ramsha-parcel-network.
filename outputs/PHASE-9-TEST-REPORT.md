@@ -5,7 +5,7 @@
 
 ## Follow-up verification — 2026-12-14
 
-Commit `95f5333` passed hosted CI run `49237267812` across backend/PostgreSQL migrations, unified client, and both Android builds. Local checks for that commit passed 63 backend tests and 16 client tests. A subsequent support escalation worker change passed the expanded local backend suite (64 tests) and Ruff; that change still requires hosted CI. The worker flags overdue standard tickets through a five-minute systemd timer template; no production host has installed it and it does not send email/SMS alerts.
+Commit `f974404` passed hosted CI run `49238504549` across backend/PostgreSQL migrations, unified client, and both Android builds. Local checks passed 64 backend tests, 16 client tests, and Ruff. The support escalation worker flags overdue standard tickets through a five-minute systemd timer template; no production host has installed it and it does not send email/SMS alerts.
 
 ## Results
 
