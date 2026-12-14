@@ -17,6 +17,8 @@ Updated: 2026-12-13
 - Client: 16 tests passed; TypeScript/Vite production build passed.
 - Alembic reports one head: `0025_manifest_variance_escalation`.
 - Git diff whitespace check passed.
+- Unified Android now includes a Capacitor bridge to Google ML Kit Code Scanner, with camera scan actions for parcel station scans, recipient pickup QR, and delivery proof QR. Manual entry remains available. Android asset sync and `:app:assembleDebug` succeeded; APK: `client/unified/android/app/build/outputs/apk/debug/app-debug.apk`.
+- An emulator boot was attempted, but it did not become available within 120 seconds. No physical phone was connected, so camera operation, permissions on a real handset, and end-to-end QR capture still require device verification.
 
 CI runs the complete Alembic chain and tests against PostgreSQL 16. The additive migrations must pass that CI job before they are applied to the Render test database.
 

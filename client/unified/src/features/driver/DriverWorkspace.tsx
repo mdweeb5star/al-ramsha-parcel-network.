@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent, type MouseEvent } from "react";
 import QRCode from "qrcode";
+import { scanWithPhoneCamera, supportsPhoneCameraScanner } from "../../native/phoneCameraScanner";
 import {
   ApiError,
   closeStationSession,
@@ -84,7 +85,7 @@ const text = {
     unfinishedRunBlocksShiftEnd: "Complete the active delivery run before ending the shift.",
     stationSession: "Mobile-station session", noSession: "No active station session is saved on this device.", openSession: "Open session", closeSession: "Close session",
     serviceType: "Station service", serviceDate: "Service date", collection: "Collection", distribution: "Distribution", sessionCode: "Session", sessionOpen: "Open",
-    scanParcel: "Scan parcel", scanPickup: "Record recipient QR pickup", pickupQr: "Recipient pickup QR", scanSaved: "Station scan recorded", pickupSaved: "Recipient pickup recorded",
+    scanParcel: "Scan parcel", scanPickup: "Record recipient QR pickup", pickupQr: "Recipient pickup QR", scanWithCamera: "Scan with phone camera", cameraScanning: "Opening camera scanner…", cameraScanFailed: "Camera scan failed. Enter the code manually and try again.", scanSaved: "Station scan recorded", pickupSaved: "Recipient pickup recorded",
     cacheEligible: "Prepare parcels for offline scans", cacheBusy: "Preparing…", cacheReady: "Cached eligible parcels", cacheLimit: "Only parcels cached before going offline can be queued. Status and session validity are rechecked by the server when synced.", cachedCount: "cached", offlineQueuedScan: "Station scan queued on this device.", offlineParcelNotCached: "This parcel was not prepared for offline use. Connect and prepare eligible parcels first.", duplicateQueuedScan: "This parcel already has a pending or reviewed scan for this session.", offlinePickupBlocked: "Recipient QR pickup requires an online connection.", pendingSessionScans: "Queued station scans", syncSessionScans: "Sync station scans", reviewedSessionScan: "This scan needs review against the current parcel and session state.", discardSessionScan: "Remove reviewed scan",
     trackingRequired: "Enter or scan the parcel tracking number.", sessionNeedsShift: "Start a driver shift before opening a station session.", sessionClosed: "This station session is closed.",
     shiftActionError: "Could not update the driver shift.", sessionActionError: "Could not update the station session.", parcelScanError: "Could not record the parcel scan.", shiftEndingBlocked: "Close the active station session before ending the shift.",
@@ -112,7 +113,7 @@ const text = {
     unfinishedRunBlocksShiftEnd: "أكمل جولة التوصيل النشطة قبل إنهاء الوردية.",
     stationSession: "جلسة المحطة المتنقلة", noSession: "لا توجد جلسة محطة نشطة محفوظة على هذا الجهاز.", openSession: "فتح جلسة", closeSession: "إغلاق الجلسة",
     serviceType: "خدمة المحطة", serviceDate: "تاريخ الخدمة", collection: "استلام", distribution: "توزيع", sessionCode: "الجلسة", sessionOpen: "مفتوحة",
-    scanParcel: "مسح الطرد", scanPickup: "تسجيل رمز استلام المستلم", pickupQr: "رمز QR لاستلام المستلم", scanSaved: "تم تسجيل مسح المحطة", pickupSaved: "تم تسجيل استلام المستلم",
+    scanParcel: "مسح الطرد", scanPickup: "تسجيل رمز استلام المستلم", pickupQr: "رمز QR لاستلام المستلم", scanWithCamera: "المسح بكاميرا الهاتف", cameraScanning: "جارٍ فتح ماسح الكاميرا…", cameraScanFailed: "تعذر المسح بالكاميرا. أدخل الرمز يدوياً ثم أعد المحاولة.", scanSaved: "تم تسجيل مسح المحطة", pickupSaved: "تم تسجيل استلام المستلم",
     cacheEligible: "تهيئة الطرود للمسح دون اتصال", cacheBusy: "جارٍ التهيئة…", cacheReady: "تم حفظ الطرود المؤهلة", cacheLimit: "لا يمكن تسجيل طرد دون اتصال إلا بعد تهيئته مسبقاً. سيتحقق الخادم من الحالة والجلسة عند المزامنة.", cachedCount: "محفوظ", offlineQueuedScan: "حُفظ مسح المحطة على هذا الجهاز.", offlineParcelNotCached: "لم تتم تهيئة هذا الطرد للاستخدام دون اتصال. اتصل بالشبكة وهيّئ الطرود المؤهلة أولاً.", duplicateQueuedScan: "يوجد مسح معلق أو يحتاج للمراجعة لهذا الطرد في الجلسة.", offlinePickupBlocked: "يتطلب استلام رمز QR للمستلم اتصالاً مباشراً.", pendingSessionScans: "مسحات المحطة المحفوظة", syncSessionScans: "مزامنة مسحات المحطة", reviewedSessionScan: "تحتاج هذه المسحة إلى مراجعة حالة الطرد والجلسة الحالية.", discardSessionScan: "حذف المسحة التي تمت مراجعتها",
     trackingRequired: "أدخل أو امسح رقم تتبع الطرد.", sessionNeedsShift: "ابدأ وردية السائق قبل فتح جلسة المحطة.", sessionClosed: "جلسة المحطة مغلقة.",
     shiftActionError: "تعذر تحديث وردية السائق.", sessionActionError: "تعذر تحديث جلسة المحطة.", parcelScanError: "تعذر تسجيل مسح الطرد.", shiftEndingBlocked: "أغلق جلسة المحطة النشطة قبل إنهاء الوردية.",
@@ -135,6 +136,7 @@ export function DriverWorkspace({ token, language }: { token: string; language: 
   const [failed, setFailed] = useState(false);
   const [busyParcelId, setBusyParcelId] = useState("");
   const [busyAction, setBusyAction] = useState(false);
+  const [cameraScanBusy, setCameraScanBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [actionError, setActionError] = useState("");
   const [driverQueue, setDriverQueue] = useState<DriverAttemptAction[]>([]);
@@ -386,6 +388,28 @@ export function DriverWorkspace({ token, language }: { token: string; language: 
     } finally { setBusyAction(false); }
   }
 
+  async function scanIntoCameraField(
+    event: MouseEvent<HTMLButtonElement>,
+    fieldName: "tracking_number" | "pickup_qr" | "proof_qr",
+    qrOnly = false,
+  ) {
+    const form = event.currentTarget.closest("form");
+    if (!form) return;
+    setCameraScanBusy(true);
+    setActionError("");
+    try {
+      const result = await scanWithPhoneCamera(qrOnly);
+      if (result) {
+        const input = form.querySelector<HTMLInputElement>(`input[name="${fieldName}"]`);
+        if (input) input.value = result.value;
+      }
+    } catch {
+      setActionError(t.cameraScanFailed);
+    } finally {
+      setCameraScanBusy(false);
+    }
+  }
+
   async function submitIntake(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!activeShift) { setActionError(t.intakeNeedsShift); return; }
@@ -614,11 +638,13 @@ export function DriverWorkspace({ token, language }: { token: string; language: 
             </div>
             <form className="action-form" onSubmit={(event) => void scanStation(event)}>
               <label className="workspace-field"><span>{t.trackingNumber}</span><input name="tracking_number" autoComplete="off" required /></label>
+              {supportsPhoneCameraScanner() && <button className="secondary-button" type="button" onClick={(event) => void scanIntoCameraField(event, "tracking_number")} disabled={busyAction || cameraScanBusy || cachingSessionParcels}>{cameraScanBusy ? t.cameraScanning : t.scanWithCamera}</button>}
               <button className="primary-button" disabled={busyAction || cachingSessionParcels}>{busyAction ? t.saving : t.scanParcel}</button>
             </form>
             {activeSession.kind === "distribution" && <form className="action-form driver-attempt-form" onSubmit={(event) => void scanStation(event, true)}>
               <label className="workspace-field"><span>{t.trackingNumber}</span><input name="tracking_number" autoComplete="off" required /></label>
               <label className="workspace-field"><span>{t.pickupQr}</span><input name="pickup_qr" autoComplete="off" required /></label>
+              {supportsPhoneCameraScanner() && <button className="secondary-button" type="button" onClick={(event) => void scanIntoCameraField(event, "pickup_qr", true)} disabled={busyAction || cameraScanBusy || cachingSessionParcels}>{cameraScanBusy ? t.cameraScanning : t.scanWithCamera}</button>}
               <button className="primary-button" disabled={busyAction || cachingSessionParcels}>{busyAction ? t.saving : t.scanPickup}</button>
             </form>}
             <button className="secondary-button" onClick={() => void finishSession()} disabled={busyAction}>{t.closeSession}</button>
@@ -680,7 +706,27 @@ function DeliveryAttemptForm({ parcel, language, busy, onSubmit }: {
   onSubmit: (event: FormEvent<HTMLFormElement>, parcel: DeliveryRunParcel, values: AttemptValues) => Promise<void>;
 }) {
   const [outcome, setOutcome] = useState<"delivered" | "failed">("delivered");
+  const [cameraBusy, setCameraBusy] = useState(false);
+  const [cameraError, setCameraError] = useState("");
   const t = text[language];
+
+  async function scanDeliveryProof(event: MouseEvent<HTMLButtonElement>) {
+    const form = event.currentTarget.closest("form");
+    if (!form) return;
+    setCameraBusy(true);
+    setCameraError("");
+    try {
+      const result = await scanWithPhoneCamera(true);
+      if (result) {
+        const input = form.querySelector<HTMLInputElement>('input[name="proof_qr"]');
+        if (input) input.value = result.value;
+      }
+    } catch {
+      setCameraError(t.cameraScanFailed);
+    } finally {
+      setCameraBusy(false);
+    }
+  }
 
   function submit(event: FormEvent<HTMLFormElement>) {
     const form = new FormData(event.currentTarget);
@@ -701,6 +747,8 @@ function DeliveryAttemptForm({ parcel, language, busy, onSubmit }: {
     </select></label>
     {outcome === "delivered" ? <>
       <label className="workspace-field"><span>{t.qrProof}</span><input name="proof_qr" autoComplete="off" required /></label>
+      {supportsPhoneCameraScanner() && <button className="secondary-button" type="button" onClick={(event) => void scanDeliveryProof(event)} disabled={busy || cameraBusy}>{cameraBusy ? t.cameraScanning : t.scanWithCamera}</button>}
+      {cameraError && <p className="form-error" role="alert">{cameraError}</p>}
       {parcel.home_delivery_payer === "recipient" && <>
         <p className="helper-copy">{t.paymentRequired}</p>
         <label className="workspace-field"><span>{t.paymentMethod}</span><input name="home_delivery_payment_method" autoComplete="off" required /></label>
